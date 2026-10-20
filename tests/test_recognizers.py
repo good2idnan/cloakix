@@ -191,3 +191,47 @@ def test_common_words_are_not_cities(masker: Masker) -> None:
 def test_hijri_date_masks_the_whole_marker(masker: Masker) -> None:
     text = "الموعد 12 رمضان 1447 هـ تأجل"
     assert masker.mask(text).text == "الموعد <DATE_1> تأجل"
+
+
+# --- names: lowercase, Arabizi and name boundaries (0.1.3) --------------------------------
+
+
+@pytest.mark.parametrize(
+    "text, names",
+    [
+        ("thanks dr ahmed and nurse fatma", ["ahmed", "fatma"]),
+        ("dr 5aled was rude", ["5aled"]),
+        ("my son ahmed was sick", ["ahmed"]),
+        ("dr mohammed al harbi", ["mohammed al harbi"]),
+    ],
+)
+def test_lowercase_and_arabizi_names_after_titles(
+    masker: Masker, text: str, names: list[str]
+) -> None:
+    assert found(masker, text) == [("PERSON", n) for n in names]
+
+
+@pytest.mark.parametrize(
+    "text",
+    ["the nurse station was dirty", "my doctor appointment was late", "the doctor was nice"],
+)
+def test_words_after_titles_that_are_not_names(masker: Masker, text: str) -> None:
+    assert found(masker, text) == []
+
+
+@pytest.mark.parametrize(
+    "text, name",
+    [
+        ("ابني فهد تعب كثير", "فهد"),
+        ("أخوي سعد راح المستشفى", "سعد"),
+        ("زوجتي نورة مرضت", "نورة"),
+        ("الدكتور محمد صالح ممتاز", "محمد صالح"),
+        ("الدكتور خالد الحربي كان ممتاز", "خالد الحربي"),
+    ],
+)
+def test_arabic_name_stops_before_verbs(masker: Masker, text: str, name: str) -> None:
+    assert found(masker, text) == [("PERSON", name)]
+
+
+def test_verb_after_relative_is_not_a_name(masker: Masker) -> None:
+    assert found(masker, "ابني تعب كثير") == []

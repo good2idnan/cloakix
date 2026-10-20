@@ -99,6 +99,52 @@ TITLES = [
 ]
 STRONG_TITLES = ["my name is", "name is", "name:", "named"]
 
+# Titles after which a lowercase or Arabizi name is accepted ("thanks dr ahmed",
+# "dr 5aled"). Kept to words that are almost always followed by a name.
+LOWERCASE_TITLES = [
+    "dr",
+    "doctor",
+    "nurse",
+    "mr",
+    "mrs",
+    "ms",
+    "miss",
+    "prof",
+    "professor",
+    "eng",
+    "sheikh",
+    "capt",
+    "captain",
+    "my son",
+    "my daughter",
+    "my wife",
+    "my husband",
+    "my father",
+    "my mother",
+    "my brother",
+    "my sister",
+    "my name is",
+    "name:",
+]
+
+# Words that end a lowercase name: function words, common verbs and adjectives, and hospital
+# nouns that follow "doctor" or "nurse" ("the nurse station", "my doctor appointment").
+NAME_STOPWORDS = """
+a an the and or but so then than if as at by for from in into of on off onto to with without
+about after before during until while is am are was were be been being has have had do does
+did not no never very too also just really quite always still again only even who whom whose
+which what when where why how that this these those there here he she they we i me my our
+your his her their it its him them us you said says told tells gave gives came come comes
+went go goes saw sees see checked check treated treats helped helps explained explains asked
+asks called calls examined examines arrived left ignored refused kept took takes made makes
+wrote prescribed gave was's will would can could should may might must let lets please thanks
+thank great good bad nice kind rude excellent amazing helpful friendly professional best worst
+late early busy available assigned new old other another every each all any some one two
+office clinic room station desk team staff appointment appointments visit visits department
+ward call shift care practitioner assistant aide report reports note notes record records
+today yesterday tomorrow tonight morning evening night week month year
+""".split()
+
 NER_MODEL = NerModelSpec(
     language="en",
     model_id="dslim/bert-base-NER",
@@ -154,7 +200,11 @@ NER_IGNORE = [
 
 
 def _recognizers() -> list[Recognizer]:
-    return [EnglishTitleNameRecognizer(TITLES, STRONG_TITLES)]
+    return [
+        EnglishTitleNameRecognizer(
+            TITLES, STRONG_TITLES, stopwords=NAME_STOPWORDS, lowercase_titles=LOWERCASE_TITLES
+        )
+    ]
 
 
 PACK = LanguagePack(

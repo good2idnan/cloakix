@@ -4,6 +4,15 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.3] - 2026-10-20
+
+### Fixed
+- Lowercase and Arabizi names after titles are now masked: `thanks dr ahmed`,
+  `nurse fatma`, `dr 5aled`. Ordinary words after a title are not (`the nurse station`).
+- Arabic names after titles no longer swallow the following verb: `ابني فهد تعب كثير` now
+  masks only `فهد`. Later words join a name only if they are a family name (`ال…`), a
+  connector (`بن`, `عبد`) or a common given name (`محمد صالح`).
+
 ## [0.1.2] - 2026-10-15
 
 ### Security

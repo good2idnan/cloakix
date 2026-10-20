@@ -66,3 +66,14 @@ def test_loading_does_not_download_unpinned_weights(monkeypatch: pytest.MonkeyPa
     TransformersNerRecognizer(spec).load()
     assert calls == []
     assert "DISABLE_SAFETENSORS_CONVERSION" not in os.environ  # caller's environment restored
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("ابني فهد تعب كثير", "ابني <PERSON_1> تعب كثير"),
+        ("thanks dr ahmed and nurse fatma", "thanks dr <PERSON_1> and nurse <PERSON_2>"),
+    ],
+)
+def test_name_boundaries_with_models(ner_masker: Masker, text: str, expected: str) -> None:
+    assert ner_masker.mask(text).text == expected
