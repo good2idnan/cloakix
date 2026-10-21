@@ -438,3 +438,32 @@ def test_doses_prices_lists_and_dates_are_not_phones(masker: Masker, text: str) 
 def test_lowercase_dictionary_words_after_titles_are_not_names(text: str, names: list[str]) -> None:
     rules = Masker(ner=False)
     assert [text[e.start : e.end] for e in rules.analyze(text) if e.type == "PERSON"] == names
+
+
+@pytest.mark.parametrize(
+    ("text", "names"),
+    [
+        # 0.1.7: words after Arabic titles that are not names (found on real comments)
+        ("ورفضت الدكتورة البديلة بسبب عدم وجود أشعة", []),
+        ("تم الحجز عند دكتورة رحاب وتم تغيير الدكتورة", ["رحاب"]),
+        ("دكتورة اسنان ممتازة", []),
+        ("الدكتور السوداني ما قصر", []),
+        ("حولوني على دكتور اخر", []),
+        ("الدكتورة رفضت تكشف علي", []),
+        ("الطبيب يقول ان الحالة بسيطة", []),
+        ("ممرضة التطعيم كانت لطيفة", []),
+        ("دكتور التخدير شرح كل شي", []),
+        ("الدكتور للكشف فقط", []),
+        ("الدكتور الفاضل جزاه الله خير", []),
+        ("الدكتورة سارة الجديدة ما فهمت علي", ["سارة"]),
+        # names are still found
+        ("شكرا للدكتور خالد الحربي", ["خالد الحربي"]),
+        ("الدكتورة الجوهرة ممتازة", ["الجوهرة"]),
+        ("الدكتور القحطاني ممتاز", ["القحطاني"]),
+        ("الدكتور المناوب خالد ما رد", ["خالد"]),
+    ],
+)
+def test_arabic_title_rule_on_real_comment_patterns(text: str, names: list[str]) -> None:
+    rules = Masker(ner=False)
+    found_names = [text[e.start : e.end] for e in rules.analyze(text) if e.type == "PERSON"]
+    assert found_names == names

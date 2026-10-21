@@ -4,6 +4,20 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.7] - 2026-10-21
+
+### Fixed
+- Arabic words after a title that are not names, found by reviewing real patient comments
+  (the title rule had taken about 2,300 of 11,900 such words as names):
+  - An "ال…ة" word right after a title, or after a first name, is a description:
+    `ورفضت الدكتورة البديلة` (the substitute), `الجديدة`, `المناوبة`. Women's names do not take
+    "ال"; known names such as `الجوهرة` still count, and family names such as `القحطاني` too.
+  - A word starting with "لل" never starts a name (`الدكتور للكشف`, `للاسف`).
+  - New stop words: descriptions and ordinals (`اخر`, `ثانية`, `مختص`, `الفاضل`), specialties and
+    departments (`اسنان`, `التخدير`, `المختبر`, `التطعيم`, `الفرز`), nationalities (`السوداني`,
+    `المصري`, `الهندي`), roles (`المشرف`, `الصيدلي`) and more small words and verbs (`ان`, `يقول`,
+    `رفضت`, `طلبت`, `بخصوص`, `اثناء`). The NER filter trims and drops them too.
+
 ## [0.1.6] - 2026-10-21
 
 ### Fixed

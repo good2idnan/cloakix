@@ -115,10 +115,22 @@ class ArabicTitleNameRecognizer(Recognizer):
         )
         return re.compile(rf"(?<![{_AR_LETTERS}])(?:{alts})(?![{_AR_LETTERS}])[ \t]*[./:]?")
 
+    def _is_described_by_al(self, word: str) -> bool:
+        """An "ال…ة" word is a description, not a name: "الدكتورة البديلة" (the substitute),
+        "الجديدة", "المناوبة". Women's names do not take "ال"; known names stay ("الجوهرة")."""
+        return (
+            word.startswith("ال")
+            and word.endswith("ه")  # folded: ة -> ه
+            and len(word) > 4
+            and word not in self.known_names
+        )
+
     def _continues_name(self, word: str) -> bool:
         """Whether a word after the first name word still belongs to the name."""
         if word in AR_NAME_CONNECTORS or word in self.known_names:
             return True
+        if self._is_described_by_al(word):
+            return False  # "الدكتورة سارة الجديدة": the name is "سارة"
         return word.startswith("ال") and len(word) > 3  # family or tribe name: الحربي
 
     def _starts_name_after_weak_title(self, words: list[tuple[int, int, str]]) -> bool:
@@ -163,6 +175,10 @@ class ArabicTitleNameRecognizer(Recognizer):
                 break
             if not words and word.startswith("و") and word not in self.known_names:
                 break  # conjunction: "احترام المريض وخصوصيته", "زوجي وعياله"
+            if not words and self._is_described_by_al(word):
+                break  # "ورفضت الدكتورة البديلة": a description, not a name
+            if not words and word.startswith("لل") and word not in self.known_names:
+                break  # "لل…" (for the …) never starts a name: "الدكتور للكشف", "للاسف"
             if words and not prev_connector and not self._continues_name(word):
                 break
             words.append((wm.start(), wm.end(), word))
