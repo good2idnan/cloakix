@@ -28,6 +28,14 @@ class LanguagePack:
     near a candidate value, raise its score.
     ``ner_ignore`` lists words the NER model sometimes mistakes for names or places
     (e.g. "ER", "Iqama", "الملك"); a model detection made only of these words is dropped.
+    ``ner_common_words`` are everyday words that are never names ("because", "didn", "Allah",
+    "ممتاز"): they are trimmed from both ends of a model's person span ("علي ممتاز" -> "علي"),
+    and a detection made only of them is dropped. ``ner_name_like_words`` count as common
+    words only when written in lower case ("said", but not "Said").
+    ``ner_vocabulary`` is a dictionary of everyday words: a one-word model detection of such a
+    word is dropped when written in lower case, or when the model is not sure ("Missed").
+    ``ner_non_name_patterns`` are regular expressions for whole words that are never names
+    (greeting and religious spellings such as "assalamualaikum", chat shorthand such as "vgood").
     """
 
     code: str
@@ -36,6 +44,10 @@ class LanguagePack:
     recognizers: Callable[[], list[Recognizer]] = _no_recognizers
     ner_model: NerModelSpec | None = None
     ner_ignore: Sequence[str] = ()
+    ner_common_words: Sequence[str] = ()
+    ner_name_like_words: Sequence[str] = ()
+    ner_vocabulary: frozenset[str] = frozenset()
+    ner_non_name_patterns: Sequence[str] = ()
 
 
 @dataclass(frozen=True)

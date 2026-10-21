@@ -108,3 +108,8 @@ def fold(text: str) -> str:
         low = ch.lower()
         out.append(low if len(low) == 1 else ch)
     return "".join(out).translate(_ARABIC_FOLD)
+
+
+def fold_keep_maqsura(text: str) -> str:
+    """``fold()`` without ى -> ي, so the preposition "على" stays apart from the name "علي"."""
+    return "".join("ى" if ch == "ى" else f for ch, f in zip(text, fold(text), strict=True))

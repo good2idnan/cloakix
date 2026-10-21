@@ -11,6 +11,7 @@ PHONE = PhoneRule(
     country="ae",
     calling_code="971",
     national=r"5[0-9]{8}|[2-79][0-9]{7}",  # mobile 05x, landline 02-09
+    bare_local=r"5[0-9]{8}",  # mobile written without its 0: "50 123 4567"
 )
 
 

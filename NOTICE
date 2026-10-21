@@ -22,3 +22,8 @@ the licenses/ folder.
   See licenses/bert-base-NER.MIT.txt
 
 Their licenses apply to those models.
+
+Bundled data
+------------
+* src/cloakix/data/en_words.txt: lowercase English words from the WordPiece vocabulary of
+  google-bert/bert-base-cased (Google, Apache License 2.0), the vocabulary of dslim/bert-base-NER.

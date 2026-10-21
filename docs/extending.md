@@ -92,7 +92,9 @@ to `entities.py` and to `PRIORITY` in `merge.py`.
 ## Add a language
 
 1. Create `src/cloakix/languages/<code>.py` with `CONTEXT`, title words for the name rules,
-   and optionally a `NerModelSpec` pinned to a model commit hash.
+   and optionally a `NerModelSpec` pinned to a model commit hash. `ner_ignore` and
+   `ner_common_words` list words the model must not mask on their own (see
+   [How it works](how-it-works.md#3-names)).
 2. Register it in `src/cloakix/languages/__init__.py`.
 
 > Note: mixed text is currently split by **script** (Arabic vs Latin) in `segments.py`.

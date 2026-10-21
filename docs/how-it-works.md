@@ -57,6 +57,8 @@ Examples:
 | `جوالي 0551234567` | Saudi mobile format (0.75) + context (+0.35) → **PHONE 1.0** |
 | `رقم الملف 778812` | ID token (0.15) + MRN context (+0.6) → **MRN 0.75** |
 | `55123456` alone | 8-digit local format (0.45) → not a phone, but caught by the long-number safety net → **ID_NUMBER 0.5** |
+| `5512 3456`, `55 123 4567` | local format written in phone-style groups → **PHONE 0.55** (round amounts such as `3000-5000` and digit lists such as `1 2 3 … 10` are not) |
+| `0 5 5 1 2 3 4 5 6 7` | digits typed one by one still form a Saudi mobile → **PHONE 0.75** |
 | `appointment in 2026` | plain years are never IDs → nothing |
 
 ## 3. Names
@@ -69,6 +71,10 @@ Examples:
     (Apache-2.0, ~436 MB). It was trained on Arabic news text (ANERcorp), so accuracy on informal
     dialect may be lower.
   - English: [dslim/bert-base-NER](https://huggingface.co/dslim/bert-base-NER) (MIT, ~433 MB).
+  - Both models tag some everyday words as people in informal text (`Allah`, `God`, `Im`, the
+    `didn` of `didn't`) or let a name swallow the next adjective (`علي ممتاز`). Each language
+    pack lists common words that are never names; a model detection made only of them is
+    dropped, and they are trimmed from both ends of a person span (`علي ممتاز` → `علي`).
 
 Mixed text is split into Arabic and Latin-script runs, and each model only sees its own
 language.

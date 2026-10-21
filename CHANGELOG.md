@@ -4,6 +4,85 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.6] - 2026-10-21
+
+### Fixed
+- English over-masking found on real patient comments:
+  - After a lowercase title (`dr`, `nurse`, `mr`...) a lowercase English dictionary word is no
+    longer taken as a name: `the nurse missed my dose` was masking `missed`. The dictionary is
+    the lowercase vocabulary of BERT base cased (`src/cloakix/data/en_words.txt`, 12.8K words,
+    rebuilt with `scripts/build_en_words.py`), minus given names that are also words (`joy`,
+    `grace`, `faith`, `angel`, `sultan`, `hind`...), so `thanks dr ahmed`, `nurse joy` and
+    `dr sultan` are still masked.
+  - Greetings and religious phrases in their Latin spellings are never names
+    (`Assalamualaikum`, `Alhumdulillah`, `jazakallah khair`, `Almighty`, `Shokran`), nor chat
+    shorthand (`Vgood`, `gud`, `iam`). Bare `Salam` is not listed: it is also a given name.
+  - Gulf health apps, ministries and insurers are not people: `Wasfaty`, `Sehaty`, `MOH`,
+    `DHA`, `DOH`, `Bupa`, `Tawuniya`, `MedGulf`, `Daman`, `Thiqa`...
+  - A one-word English model detection of a dictionary word is dropped when it is lower case or
+    the model is less than 90% sure (`Missed appointment twice`); a comment that is a single
+    word is not masked when the model is less than 80% sure (`Vgood`), while a confident lone
+    name (`Ahmed`) still is.
+
+## [0.1.5] - 2026-10-20
+
+### Fixed
+- English everyday words are no longer masked as names. After a lowercase title the rules took
+  the next word whatever it was (`the nurse didn't give` masked `didn't give`, `doctor
+  recommended surgery` masked `recommended surgery`), and the English model tags words such as
+  `Allah`, `God`, `Inshallah` or the `Im` of `Im Ahmed` as people. A new `COMMON_WORDS` list in
+  the English pack (function words, contraction pieces such as `didn`/`doesn`/`t`/`Im`, common
+  verbs, adjectives and nouns of patient comments, religious words) now ends a name after a
+  title, and a capitalised name stops at it too (`The Doctor Was Rude` → nothing,
+  `Dr. Ahmed Was Rude` → `Ahmed`). Names are still masked: `thanks dr ahmed`, `nurse fatma`,
+  `Dr. Sara Al-Qahtani`, `Dr. Said Al-Ghamdi`, `Abd Allah Saeed`. Words that are also given
+  names (`Joy`, `Grace`) are not in the list; `will`, `may` and `said` count as common words
+  only in lower case.
+- NER detections made only of common words, ignored words and single letters are dropped, and
+  common words are trimmed from both ends of a model's person span. The Arabic model tagged
+  `الدكتور علي ممتاز` as `علي ممتاز`, so the comment lost its praise; now only `علي` is masked
+  (also `وليد ممتاز`, `نورة زينة`, `نورة سيئة`). The Arabic list is the title-rule stop words
+  plus new opinion and religious words (`خلوق`, `وايد`, `متميز`, `ماشاءالله`…), without words
+  spelled like a known name (`لطيفة`); `على` is trimmed but the name `علي` is not. A word after
+  a connector stays (`عبد الله`, `Abd Allah`).
+- Phone numbers typed digit by digit (`0 5 5 1 2 3 4 5 6 7`) are masked: a number may now span
+  up to 15 digits in any number of groups (it was 6 groups).
+- Local numbers without a prefix are masked as PHONE when written in phone-style groups
+  (`5512 3456`, `5512-3456`, `55 12 34 56`), which is how 8-digit numbers are written in Qatar,
+  Kuwait, Bahrain and Oman. Saudi and UAE mobiles written without their 0 (`55 123 4567`,
+  `55123 4567`) are recognised too. Written in one piece (`55123456`) they stay ID_NUMBER
+  unless a context word is near. Round amounts (`3000-5000 ريال`), lists of digits
+  (`1 2 3 4 5 6 7 8 9 10`), spaced dates (`30 12 2025`) and doses (`1000.5`, `2 x 500mg`) are
+  not phones.
+
+### Added
+- `LanguagePack.ner_common_words` and `ner_name_like_words`;
+  `TransformersNerRecognizer(common_words=..., name_like_words=...)`;
+  `EnglishTitleNameRecognizer(common_words=...)`; `normalize.fold_keep_maqsura()`.
+
+## [0.1.4] - 2026-10-20
+
+### Fixed
+- `المريض`, `المريضة`, `مريض` and `مريضة` no longer mask the next ordinary word as a name.
+  They are now weak titles: only a common given name (or `ابو`/`عبد`) after them is taken by
+  the rules, and other names there are left to the NER model. `يتركون المريض بدون اهتمام`,
+  `احترام المريض وخصوصيته` and `المريض متعب جدا` stay unchanged; `المريضة نورة طاحت` still
+  masks `نورة`. Given names that are also adjectives (`متعب`, `سعيد`) need a second name part
+  after a weak title (`المريض سعيد الغامدي`).
+- Function words (`بدون`, `حتى`, `عشان`, `الحين`…) and contact or record words with attached
+  pronouns (`جوالي`, `رقمه`, `ملفي`, `هاتفي`, `موبايلي`…) never start a name after any title:
+  `للمريض جوالي 0551234567` masks only the phone number.
+- A word starting with the conjunction `و` after a title is no longer taken as a name unless it
+  is a known one (`وليد`, `وفاء`): `زوجي وعياله تعبوا` stays unchanged.
+- The rules now find the name `علي` after a title. The stop word `على` (on) folded to `علي`,
+  so `الدكتور علي ممتاز` found nothing and `اسم المريض محمد علي` found only `محمد`. A stop word
+  that folds onto a known name only through `ى`→`ي` is now matched on its own spelling:
+  `الدكتور على طول ما يرد` stays unchanged. Trade-off: a comment that spells the preposition
+  `علي` gets it masked, and the name spelled `على` is left to the NER model.
+- `لطيفة` (kind, or the name Latifa) stays an adjective after a title, because praise such as
+  `الممرضة لطيفة جدا` is far more common in patient comments. It is a name right after a
+  strong title (`اسمها لطيفة`, `اسم المريضة لطيفة`).
+
 ## [0.1.3] - 2026-10-20
 
 ### Fixed

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from cloakix.ner.spec import NerModelSpec
+from cloakix.normalize import fold_keep_maqsura
 from cloakix.packs import LanguagePack
 from cloakix.recognizers.base import Recognizer
 from cloakix.recognizers.names import ArabicTitleNameRecognizer
@@ -105,10 +106,6 @@ TITLES = [
     "أخوي",
     "اخوي",
     "الشيخ",
-    "المريض",
-    "المريضة",
-    "مريض",
-    "مريضة",
     "ابني",
     "ابنتي",
     "بنتي",
@@ -134,6 +131,9 @@ TITLES = [
     "المهندسة",
 ]
 STRONG_TITLES = ["اسمي", "اسمه", "اسمها", "اسم المريض", "اسم المريضة", "المدعو", "المدعوة"]
+# Titles that are usually common nouns ("يتركون المريض بدون اهتمام"). After them only a
+# common given name starts a name ("المريضة نورة طاحت"); other names are left to the model.
+WEAK_TITLES = ["المريض", "المريضة", "مريض", "مريضة"]
 
 # Job/specialty words that may sit between a title and the name ("الدكتور الاستشاري خالد").
 SKIP_WORDS = [
@@ -323,6 +323,27 @@ VERB_STOPWORDS = """
 تتعالج انتقل انتقلت جاب جابت أخذ أخذت اخذ اخذت بقي بقيت ظل ظلت لسه لازال مازال
 """.split()
 
+# Function words and contact or record words with attached pronouns. They never start a name:
+# "الدكتور بدون ما يشوفني", "للمريض جوالي 0551234567", "ابني رقمه 0551234567".
+FUNCTION_STOPWORDS = """
+بدون دون بلا حتى إلا الا عشان علشان لأن لان إذا اذا لو يعني كمان أيضا ايضا فقط بين خلال
+بسبب مثل ولا وما وهو وهي فيه فيها منه منها عنه عنها معه معها الحين الآن الان اليوم أمس امس
+ليش كيف متى وين وش ايش شو مافي
+جوال جوالي جواله جوالها رقم رقمي رقمه رقمها ملف ملفي ملفه ملفها هاتف هاتفي هاتفه هاتفها
+موبايل موبايلي موبايله تلفون تلفوني تلفونه هويتي هويته إقامتي اقامتي اقامته جوازي جوازه
+حسابي حسابه بطاقتي بطاقته ايميلي ايميله واتساب واتسابي
+""".split()
+
+# Praise, criticism and religious phrases that follow a title or a name ("الدكتور خلوق جدا",
+# "الدكتور خالد ماشاءالله عليه"). Given names that are also adjectives stay in ADJECTIVE_NAMES.
+OPINION_STOPWORDS = """
+وايد خلوق خلوقة متميز متميزة مميز مميزة رائعين ممتازين متعاونين محترمين قمة كفو كفوه شاطر شاطرة
+مهمل مهملة مهملين متكبر متكبرة وقح وقحة سيئين عصبي عصبية بشوش بشوشة محترف محترفة متفهم متفهمة
+خدوم خدومة حنون حنونة صبور مبدع مبدعة راقي راقية فاشل فاشلة زينين طيبين مشكورين متواضع متواضعة
+نشيط نشيطة جيد جيدة لبق لبقة مؤدب مؤدبة رهيب رهيبة
+الله والله بالله ربي ربنا يارب الحمدلله ماشاءالله ماشاء انشاءالله إنشاءالله سبحان تعالى
+""".split()
+
 # Common given names. After the first word of a name, another word is only taken when it is a
 # family name ("ال…"), a connector, or one of these ("الدكتور محمد صالح").
 COMMON_NAMES = """
@@ -337,7 +358,20 @@ COMMON_NAMES = """
 فاطمة عائشة مريم خديجة زينب نورة نوره سارة ساره هند ريم لطيفة منى أمل دينا ياسمين شيماء
 هبة العنود الجوهرة البندري حصة نوف ليلى سلمى رنا رنا روان رهف شهد لمى جود غادة هيفاء
 أسماء آمنة حنان سعاد سميرة سهى عبير علياء فرح لبنى مها منيرة نجلاء نجود هدى وفاء
+وجدان وداد وسام وصال وضحى
 """.split()
+
+# Given names that are also everyday adjectives ("المريض متعب جدا" = the patient is tired).
+# After a weak title such as "المريض" they need a second name part ("المريض سعيد الغامدي").
+ADJECTIVE_NAMES = "متعب سعيد سالم هادي عزيز كريم جميل مبارك أمين صالح عادل رشيد شريف نبيل".split()
+
+NAME_STOPWORDS = [*STOPWORDS, *VERB_STOPWORDS, *FUNCTION_STOPWORDS, *OPINION_STOPWORDS]
+
+# Stop words the NER model's person spans are trimmed of ("الدكتور علي ممتاز": the model tags
+# "علي ممتاز", only "علي" is masked). Words spelled like a known name ("لطيفة") are left out;
+# "على" stays in, because common words are matched without folding "ى" into "ي".
+_NAME_SPELLINGS = {fold_keep_maqsura(w) for w in [*COMMON_NAMES, *ADJECTIVE_NAMES]}
+NER_COMMON_WORDS = [w for w in NAME_STOPWORDS if fold_keep_maqsura(w) not in _NAME_SPELLINGS]
 
 NER_MODEL = NerModelSpec(
     language="ar",
@@ -354,6 +388,7 @@ NER_MODEL = NerModelSpec(
 NER_IGNORE = [
     *TITLES,
     *STRONG_TITLES,
+    *WEAK_TITLES,
     "الملك",
     "الملكة",
     "الأمير",
@@ -391,7 +426,13 @@ NER_IGNORE = [
 def _recognizers() -> list[Recognizer]:
     return [
         ArabicTitleNameRecognizer(
-            TITLES, STRONG_TITLES, [*STOPWORDS, *VERB_STOPWORDS], SKIP_WORDS, COMMON_NAMES
+            TITLES,
+            STRONG_TITLES,
+            NAME_STOPWORDS,
+            SKIP_WORDS,
+            COMMON_NAMES,
+            weak_titles=WEAK_TITLES,
+            ambiguous_names=ADJECTIVE_NAMES,
         )
     ]
 
@@ -403,4 +444,5 @@ PACK = LanguagePack(
     recognizers=_recognizers,
     ner_model=NER_MODEL,
     ner_ignore=NER_IGNORE,
+    ner_common_words=NER_COMMON_WORDS,
 )

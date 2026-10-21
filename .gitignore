@@ -25,7 +25,7 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
-# Never commit real data
-data/
+# Never commit real data (a top-level data/ folder; src/cloakix/data holds package files)
+/data/
 *.csv
 *.xlsx

@@ -155,7 +155,15 @@ class Masker:
 
         ignore = self._ner_ignore_words()
         return [
-            TransformersNerRecognizer(lang.ner_model, device=device, ignore=ignore)
+            TransformersNerRecognizer(
+                lang.ner_model,
+                device=device,
+                ignore=ignore,
+                common_words=lang.ner_common_words,
+                name_like_words=lang.ner_name_like_words,
+                vocabulary=lang.ner_vocabulary,
+                non_name_patterns=lang.ner_non_name_patterns,
+            )
             for lang in self.languages
             if lang.ner_model is not None
         ]

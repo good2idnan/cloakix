@@ -235,3 +235,206 @@ def test_arabic_name_stops_before_verbs(masker: Masker, text: str, name: str) ->
 
 def test_verb_after_relative_is_not_a_name(masker: Masker) -> None:
     assert found(masker, "ابني تعب كثير") == []
+
+
+# --- names: weak titles such as "المريض" (0.1.4) ------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "يتركون المريض بدون اهتمام",
+        "احترام المريض وخصوصيته مهمة",
+        "المريض متعب جدا من الانتظار",
+        "المريض حالته صعبة",
+        "المريض المسن ما احد اهتم فيه",
+        "المريض يحتاج رعاية",
+        "مريض سكر ينتظر ساعتين",
+    ],
+)
+def test_word_after_weak_title_is_not_a_name(masker: Masker, text: str) -> None:
+    assert found(masker, text) == []
+
+
+@pytest.mark.parametrize(
+    "text, name",
+    [
+        ("المريضة نورة طاحت", "نورة"),
+        ("شكرا للمريض خالد", "خالد"),
+        ("المريض سعيد الغامدي طاح", "سعيد الغامدي"),
+        ("المريض عبد الله تعب", "عبد الله"),
+        ("المريض ابو فهد ينتظر", "ابو فهد"),
+    ],
+)
+def test_common_names_after_weak_title(masker: Masker, text: str, name: str) -> None:
+    assert found(masker, text) == [("PERSON", name)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "مافي احترام للمريض جوالي 0551234567",
+        "ابني رقمه 0551234567",
+        "الدكتور جواله 0551234567",
+    ],
+)
+def test_contact_word_after_title_is_not_a_name(masker: Masker, text: str) -> None:
+    assert found(masker, text) == [("PHONE", "0551234567")]
+
+
+@pytest.mark.parametrize(
+    "text, expected",
+    [
+        ("الدكتور بدون ما يشوفني", []),
+        ("زوجي وعياله تعبوا", []),
+        ("الدكتور وليد ممتاز", [("PERSON", "وليد")]),
+    ],
+)
+def test_function_words_and_conjunction_after_title(
+    masker: Masker, text: str, expected: list[tuple[str, str]]
+) -> None:
+    assert found(masker, text) == expected
+
+
+# --- names: "على" (on) folds like "علي" (Ali); "لطيفة" is "kind" and a name (0.1.4) -------
+
+
+@pytest.mark.parametrize(
+    "text, name",
+    [
+        ("الدكتور علي ممتاز", "علي"),
+        ("اسم المريض محمد علي", "محمد علي"),
+        ("المريض علي طاح", "علي"),
+        ("شكرا للدكتور علي الحربي", "علي الحربي"),
+        ("الدكتور محمد على طول ما يرد", "محمد"),
+        ("اسمها لطيفة", "لطيفة"),
+        ("اسم المريضة لطيفة", "لطيفة"),
+        ("الممرضة نورة لطيفة ومتعاونة", "نورة"),
+    ],
+)
+def test_names_spelled_like_stopwords(masker: Masker, text: str, name: str) -> None:
+    assert found(masker, text) == [("PERSON", name)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "الدكتور على طول ما يرد",
+        "المريض على السرير من الصبح",
+        "اسم المريض على الملف غلط",
+        "الممرضة لطيفة جدا",
+        "الدكتور الي عالجني ممتاز",
+        "الدكتور إلى الحين ما جا",
+    ],
+)
+def test_stopwords_spelled_like_names(masker: Masker, text: str) -> None:
+    assert found(masker, text) == []
+
+
+# --- names: everyday English words after titles (0.1.5) ------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "the nurse didn't give me the medicine because she was busy",
+        "the nurse doesn't care",
+        "dr isn't here",
+        "the nurse Im not sure",
+        "doctor recommended surgery",
+        "The doctor ever came? no",
+        "the doctor showed me nothing",
+        "nurse informed me late",
+        "doctor behavior was bad",
+        "the doctor because of him",
+        "The Doctor Was Rude",
+        "nurse The worst",
+        "the doctor said wait",
+    ],
+)
+def test_common_english_words_after_titles_are_not_names(masker: Masker, text: str) -> None:
+    assert found(masker, text) == []
+
+
+@pytest.mark.parametrize(
+    "text, name",
+    [
+        ("Dr. Ahmed Was Rude And Late", "Ahmed"),
+        ("Nurse Fatma Is Very Kind", "Fatma"),
+        ("Dr. Said Al-Ghamdi explained everything", "Said Al-Ghamdi"),
+        ("Dr. Will Smith", "Will Smith"),
+        ("Dr. Abd Allah Saeed", "Abd Allah Saeed"),
+        ("nurse joy was nice", "joy"),
+    ],
+)
+def test_names_after_titles_stop_at_common_words(masker: Masker, text: str, name: str) -> None:
+    assert found(masker, text) == [("PERSON", name)]
+
+
+@pytest.mark.parametrize(
+    "text", ["الدكتور خلوق جدا", "الدكتور ماشاءالله ممتاز", "الممرضة وايد زينة"]
+)
+def test_arabic_praise_after_title_is_not_a_name(masker: Masker, text: str) -> None:
+    assert found(masker, text) == []
+
+
+# --- phones written in groups or digit by digit (0.1.5) ------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text, phone",
+    [
+        ("رقمي 0 5 5 1 2 3 4 5 6 7", "0 5 5 1 2 3 4 5 6 7"),
+        ("call me 0 5 5 1 2 3 4 5 6 7 please", "0 5 5 1 2 3 4 5 6 7"),
+        ("محمد 05512 34567", "05512 34567"),
+        ("شكرا لكم 05512 34567", "05512 34567"),
+        ("شكرا لكم ٠٥٥١٢ ٣٤٥٦٧", "٠٥٥١٢ ٣٤٥٦٧"),
+        # 8-digit local numbers (Qatar, Kuwait, Bahrain, Oman) in phone-style groups
+        ("محمد 5512 3456", "5512 3456"),
+        ("شكرا لكم 5512 3456", "5512 3456"),
+        ("شكرا لكم 5512-3456", "5512-3456"),
+        ("thanks 55 12 34 56", "55 12 34 56"),
+        ("محمد 5 5 1 2 3 4 5 6", "5 5 1 2 3 4 5 6"),
+        # Saudi mobile written without its 0
+        ("محمد 55 123 4567", "55 123 4567"),
+        ("شكرا لكم 55123 4567", "55123 4567"),
+    ],
+)
+def test_grouped_phone_numbers(masker: Masker, text: str, phone: str) -> None:
+    assert found(masker, text) == [("PHONE", phone)]
+
+
+@pytest.mark.parametrize("text", ["محمد 55123456", "شكرا لكم 55123456", "thanks 551234567"])
+def test_bare_local_number_without_context_is_still_masked(masker: Masker, text: str) -> None:
+    number = text.split()[-1]
+    assert found(masker, text) == [("ID_NUMBER", number)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "الجرعة 1000.5 ملغ",
+        "dose 2 x 500mg daily",
+        "خذ 2 x 500mg بعد الأكل",
+        "السعر 3000-5000 ريال",
+        "rate 1 2 3 4 5 6 7 8 9 10",
+        "الموعد 30 12 2025",
+    ],
+)
+def test_doses_prices_lists_and_dates_are_not_phones(masker: Masker, text: str) -> None:
+    assert found(masker, text) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "names"),
+    [
+        ("the nurse missed my dose and the doctor came late", []),
+        ("dr explained nothing, nurse forgot the medicine", []),
+        ("thanks dr ahmed and nurse joy", ["ahmed", "joy"]),
+        ("dr sultan very good", ["sultan"]),
+        ("nurse grace helped", ["grace"]),
+    ],
+)
+def test_lowercase_dictionary_words_after_titles_are_not_names(text: str, names: list[str]) -> None:
+    rules = Masker(ner=False)
+    assert [text[e.start : e.end] for e in rules.analyze(text) if e.type == "PERSON"] == names
