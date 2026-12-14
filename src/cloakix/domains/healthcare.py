@@ -12,6 +12,57 @@ from cloakix.recognizers.base import Pattern, PatternRecognizer, Recognizer
 from cloakix.recognizers.common import ID_TOKEN
 
 CONTEXT = {
+    "ur": {
+        "MRN": [
+            "فائل نمبر",
+            "مریض نمبر",
+            "میڈیکل ریکارڈ",
+            "ہسپتال نمبر",
+            "ایم آر این",
+            "mrn",
+            "رجسٹریشن نمبر",
+            "مریض کا نمبر",
+            "طبی ریکارڈ",
+        ],
+        "INSURANCE": ["بیمہ نمبر", "بیمہ کارڈ", "انشورنس", "پالیسی نمبر", "رکنیت نمبر"],
+    },
+    "ur-Latn": {
+        "MRN": ["file number", "file ka number", "mareez number", "registration number", "mrn"],
+        "INSURANCE": ["beema number", "bima number", "insurance number", "policy number"],
+    },
+    "hi": {
+        "MRN": [
+            "मरीज नंबर",
+            "मरीज़ नंबर",
+            "मरीज संख्या",
+            "मरीज़ संख्या",
+            "रोगी संख्या",
+            "पंजीकरण संख्या",
+            "फाइल नंबर",
+            "फ़ाइल नंबर",
+            "मेडिकल रिकॉर्ड",
+            "MRN",
+        ],
+        "INSURANCE": ["बीमा संख्या", "बीमा नंबर", "पॉलिसी नंबर", "पॉलिसी संख्या"],
+    },
+    "fr": {
+        "MRN": ["numéro de dossier", "n° de dossier", "dossier médical", "numéro patient"],
+        "INSURANCE": ["assurance", "numéro de police", "numéro d'assuré", "numéro d’assuré"],
+    },
+    "de": {
+        "MRN": ["Patientennummer", "Patienten-Nr", "Patienten-ID", "Krankenakte"],
+        "INSURANCE": [
+            "Versicherungsnummer",
+            "Versichertennummer",
+            "Policennummer",
+            "Krankenversichertennummer",
+            "KVNR",
+        ],
+    },
+    "es": {
+        "MRN": ["historia clínica", "historia clinica", "expediente médico", "número de paciente"],
+        "INSURANCE": ["póliza", "poliza", "número de seguro", "número de afiliado"],
+    },
     "en": {
         "MRN": [
             "mrn",

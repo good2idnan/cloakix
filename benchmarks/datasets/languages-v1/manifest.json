@@ -1,0 +1,11 @@
+{
+  "created": "2026-12-14",
+  "origin": "Original, hand-written synthetic language pilot for Cloakix. No generation seed.",
+  "license": "Apache-2.0",
+  "review": "Provisional labels. Independent fluent review pending.",
+  "sha256_utf8_lf": {
+    "dev": "c78a67a4cc34d424256ecad4f67f18ecc2875a004918d84f68c2435c3ddea9c7",
+    "holdout": "e135568ec7c33f2e2f518bd39e64137995e5980f66b3115351ba52781e0fad15",
+    "followup": "9516ea5be5b5af5a72476b461b12696ad611e91c76f1b658e355429fa102cba1"
+  }
+}

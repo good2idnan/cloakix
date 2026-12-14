@@ -12,7 +12,7 @@ from collections.abc import Iterable
 from cloakix.normalize import fold
 from cloakix.recognizers.base import AnalysisInput, Detection, Recognizer
 
-_AR = "ء-ي"
+_AR = "ء-يٮ-ۓەۺ-ۼ"
 
 
 def _alternation(words: Iterable[str]) -> str:
@@ -43,7 +43,7 @@ class CityRecognizer(Recognizer):
         # Latin names are matched case-sensitively, so "hail" (weather) is not "Hail" (city).
         self._en: re.Pattern[str] | None = None
         if latin:
-            self._en = re.compile(rf"(?<![A-Za-z])(?:{_alternation(latin)})(?![A-Za-z])")
+            self._en = re.compile(rf"(?<!\w)(?:{_alternation(latin)})(?!\w)")
 
     def analyze(self, data: AnalysisInput) -> list[Detection]:
         out = []

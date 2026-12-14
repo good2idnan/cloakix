@@ -1,0 +1,417 @@
+# Cloakix development roadmap
+
+**14 December 2026 · Phase 1 implemented · Urdu, Hindi and Roman Urdu fixes tested locally**
+
+The [six-language pilot](docs/multilingual.md) adds rules and an optional shared
+DistilBERT checkpoint for Urdu, Roman Urdu, Hindi, French, German and Spanish.
+The [initial evaluation](benchmarks/LANGUAGES.md) exposed two Hindi names and one
+Urdu name. In the [retest](benchmarks/SOUTH_ASIAN.md), the revised rules and shared
+model matched all 54 annotated values exactly and left all 18 clean documents unchanged.
+This set now serves as regression coverage. The earlier Phase 1 baseline and results
+below refer to the original pilot.
+
+The [CPU pilot](benchmarks/REPORT.md) tested nine configurations. Expanded rules with
+the existing NER models matched 36 of 39 held-out mentions. Three of 33 sensitive
+documents still leaked information. Keep Urdu and Pakistan opt-in pending review.
+
+Keep the existing masking library as the core. Start by measuring the current Arabic and
+English behavior, then add independently selectable Urdu and Pakistan packs. Compare
+multilingual models on the same inputs before choosing another dependency. Defer restoration
+and provider traffic until the service can enforce policy and tenant boundaries.
+
+This plan covers four phases. The checkboxes below track work and acceptance evidence.
+The estimates and
+quality thresholds are planning proposals.
+
+| Decision | Recommendation |
+|---|---|
+| First milestone | Establish the baseline and frozen test protocol in 8–15 engineering days. |
+| Phase 1 scope | Budget 44–81 engineering days for F1–F7, excluding external reviews and new model training. Keep the Python core dependency-free. |
+| Language sequence | Prepare for Hindi now, release Urdu and Pakistan first, then Hindi and India, French and German, and finally Spanish. |
+| Model decision | Retain both current models. Compare alternatives on CPU using accuracy, leakage, latency, memory and license criteria. |
+
+[Inventory](#1-what-exists-today) · [Risks](#2-findings-that-change-the-order-of-work) · [Architecture](#3-proposed-architecture) · [Model evaluation](#4-model-selection-and-evaluation) · [Checklist](#5-prioritized-implementation-checklist)
+
+## 1. What exists today
+
+This inventory and the risk review describe the pre-Phase 1 checkout. The
+[checklist](#5-prioritized-implementation-checklist) tracks subsequent changes.
+
+**Review scope.** GitHub `main` and local `HEAD` both point to
+[2b04e07](https://github.com/good2idnan/cloakix/commit/2b04e074c844d2212dd39aea58675ec15b2a5687),
+version 0.1.7. The working tree also contains local overlap, iterator and performance fixes,
+four additional regression cases and updated README motion assets. The results below include
+those changes. The sibling playground, design notes and historical evaluation reports are
+outside the Git repository.
+
+### Architecture
+
+```mermaid
+flowchart LR
+    A[Python, CLI or FastAPI] --> B[Masker]
+    B --> C[Normalize and map offsets]
+    C --> D[Rules, context and validators]
+    C --> E[Script runs and optional NER]
+    C --> F[Known values]
+    D --> G[Filter and resolve overlaps]
+    E --> G
+    F --> G
+    G --> H[Map spans to original text]
+    H --> I[Entity metadata]
+    H --> J[Per-call replacements]
+    J --> K[Masked text and metadata]
+```
+
+[Masker](src/cloakix/masker.py) builds recognizers from three independent pack registries.
+Language and domain context terms are pooled. Rules scan the normalized text. Only the
+optional named entity recognition (NER) models use the script segments. The local
+[merger](src/cloakix/merge.py) covers the union of overlapping detections and selects one
+type. [Replacement](src/cloakix/operators.py) runs against original text. This separation
+lets new detectors reuse the existing output and offset contracts.
+
+### Feature inventory
+
+| Area | Status | Evidence and remaining work |
+|---|---|---|
+| Python and packaging | Implemented | Typed Python 3.10+ library, Hatchling, Apache-2.0, zero mandatory runtime dependencies. Public exports include `Masker`, `Entity`, `MaskResult` and `ENTITIES`. Optional `ner`, `api`, `all` and `dev` extras. [Package](pyproject.toml) · [Exports](src/cloakix/__init__.py) |
+| Languages and regions | Partial | Arabic and English, six GCC countries and Egypt, plus healthcare. Packs can be selected separately. Shared-script language identification, Urdu, Hindi, French, German and Spanish packs are missing. [Packs](src/cloakix/packs.py) · [Regions](src/cloakix/regions/__init__.py) |
+| Detection | Implemented with limits | 19 types, 18 masked by default. Names, locations, organizations (opt-in), phone, email, URL, social handle, IP, national ID, passport, MRN, insurance, reference, generic ID, card, IBAN, bank account, date and address. Checks range from checksums to patterns and context. [Catalog](src/cloakix/entities.py) · [Rules](docs/entities.md) |
+| Entity gaps | Partial | Dates lack a separate birth-date label. Address coverage centers on P.O. boxes and contextual postal codes. Employee and customer IDs may receive generic tags. Dedicated credentials, API keys, access tokens, passwords, MAC addresses and tax ID types are missing. |
+| Regional expansion | Partial | The IBAN validator already knows lengths for Pakistan, the UK, France and Germany. A generic international phone fallback also exists. Those countries still need dedicated rules for national IDs, local phones, passports, tax records and addresses. [Validators](src/cloakix/validators.py) · [Phones](src/cloakix/recognizers/phone.py) |
+| Models and offline use | Partial | Two revision-pinned token classifiers, CPU default, Python device option, lazy load or preload, model download CLI and offline Docker runtime. Multilingual model selection, shared model reuse, GPU validation and reproducible resource comparisons remain open. [Model adapter](src/cloakix/ner/transformers_ner.py) |
+| Masking and policy | Partial | Per-call tags, type tags, redaction, partial masking, keyed HMAC, entity selection, per-type operators, known values and a global threshold. Numbering restarts per text. No session vault, authorized restoration, directional policies or block decisions. [Usage](docs/usage.md) |
+| Extensions | Partial | Recognizer, pattern and context interfaces exist. Contributors edit registries, the entity catalog and priority list. Applications lack a documented, isolated runtime registration interface. [Guide](docs/extending.md) · [Interfaces](src/cloakix/recognizers/base.py) |
+| Service and batch | Partial | FastAPI provides mask, batch, analyze, entity discovery and health. Optional shared API key on the three POST routes, startup preload and input limits. The CLI supports mask, entities, download-models and serve. Tenant identity, authorization, rate enforcement, readiness and privacy-safe audit events remain open. [API](src/cloakix/api/app.py) · [CLI](src/cloakix/cli.py) |
+| Gateway and integrations | Missing | No provider proxy, conversation or tool scanning, output policy, streaming controls, LangChain or LangGraph integration. The existing REST client calls Cloakix. |
+| Files | Partial | TXT through CLI arguments or stdin and batches of strings. JSON serialization is available. Nested document traversal, column policies, streaming file I/O, CSV, Excel, PDF and DOCX adapters remain open. |
+| Delivery and community | Partial | Non-root CPU image, health check, examples, usage, API and extension guides, contribution and security policies, changelog and a recorded demo. A separate local playground exists. Release automation, package smoke tests, dependency scanning and a reproducible benchmark suite are missing from the tracked workflow. [Dockerfile](Dockerfile) · [CI](.github/workflows/ci.yml) · [Examples](examples) |
+
+### Verification and limits of the evidence
+
+- **306 tests passed** on Windows with Python 3.12.11, including 45 real-model tests run
+  from the offline cache. Statement coverage was **96%**. Ruff lint, formatting and mypy
+  passed. The environment used PyTorch 2.14.1 and Transformers 5.19.0. Coverage measures
+  exercised code. Identifier recall requires labeled examples.
+- To repeat after installing `.[dev,ner]` and caching both models, set `HF_HUB_OFFLINE=1`,
+  `HF_HUB_DISABLE_TELEMETRY=1`, `OMP_NUM_THREADS=2` and `PYTHONIOENCODING=utf-8`.
+  Run `python -m pytest -o addopts= --cov=cloakix --cov-report=term -q`,
+  `ruff check .`, `ruff format --check .` and `mypy`. The empty override includes the NER
+  tests that the normal pytest configuration excludes. [Tests](tests) · [Configuration](pyproject.toml)
+- Hosted CI defines Python 3.10–3.13 on Windows and Ubuntu. The latest push run for the
+  reviewed commit failed before test steps ran. Verify runner availability and rerun before
+  release. The full matrix, GPU inference and Docker build remain unverified in this review.
+  [GitHub Actions run](https://github.com/good2idnan/cloakix/actions/runs/39638700461)
+- The [README](README.md#performance) reports **99.3%** on 750 synthetic comments. A
+  workspace report for **0.1.1** records 760 of 765 identifiers masked and five of 600
+  sensitive comments with a leak. The original runner and results sit outside this repository.
+  Treat those numbers as historical context. Current multilingual accuracy, throughput and
+  memory use still need measurement.
+
+## 2. Findings that change the order of work
+
+| Priority | Finding | Recommended action and evidence of completion |
+|---|---|---|
+| P0 | Published overlap resolution can discard part of a longer identifier. The local fix covers the combined span. A single winning type can still obscure a stricter policy attached to another match. | Review and release the local fixes separately. Preserve all contributing types internally for future policy decisions. Test nested, crossing and adjacent spans, partial operators and original offsets. [Merger](src/cloakix/merge.py) · [Regression cases](tests/test_masker.py) |
+| P0 | Discovery and enforcement share configuration. `analyze()` filters by enabled types and threshold before returning results. An API caller can choose a replacement operator. Partial masking intentionally reveals characters. | Keep existing SDK behavior. Give the gateway a separate, server-owned policy over all candidate evidence. Reject invalid thresholds, unknown modes and attempts to weaken mandatory decisions. [Masker](src/cloakix/masker.py) · [API](src/cloakix/api/app.py) |
+| P0 | The API key is optional and shared. Parsed input defaults cap each text at 20,000 characters, batches at 100 items and 100,000 characters, and known values at 200 entries of up to 200 characters. Error details retain validation messages and locations, which can contain client-supplied keys. The basic example prints original spans. | Document local-only defaults, enforce request-byte and rate limits at ingress, use authenticated tenant identity for shared deployments and allowlist error and audit fields. Test with synthetic markers across application, proxy and exception logs. [Example](examples/basic_usage.py) · [Security policy](SECURITY.md) · [OWASP logging](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html) |
+| P1 | Script choice substitutes for language identification. In local checks, an Urdu sentence routed to `ar`, French to `en` and a Devanagari sentence produced no NER segment. Name, city and known-value boundaries also use narrow Arabic or ASCII ranges. | Improve routing and each boundary consumer together. Test mixed scripts within one token, accents, combining marks, Urdu letters, Devanagari digits, right-to-left punctuation and uncertain segments. [Segments](src/cloakix/segments.py) · [Names](src/cloakix/recognizers/names.py) · [Cities](src/cloakix/recognizers/cities.py) · [Known values](src/cloakix/recognizers/known.py) |
+| P1 | Normalization maps individual characters through compatibility normalization and removes selected controls. Expansions can share one original index. Arabic spelling folds and removed joiners can change distinctions in new languages. | Keep original text immutable. Use language-specific matching views, validate ordered, non-overlapping original spans after projection and test exact slicing before release. [Normalization](src/cloakix/normalize.py) |
+| P1 | NER ignores words longer than 64 characters and chunks by 1,000 characters without overlap. Token counts vary by language. Many short script runs create many model calls. | Measure missing coverage and boundary effects. Use token budgets, overlapping windows and deterministic deduplication. Continue whole-text rules. Report incomplete scanning to strict callers. [NER adapter](src/cloakix/ner/transformers_ner.py) |
+| P1 | Inference holds a per-recognizer lock. Lazy loading changes process-wide settings outside that lock. Batch masking loops serially, and model copies consume memory per worker. | Serialize first load and global-setting changes, share one model per revision and device in a process, bound queues and measure microbatches. Verify order, peak memory and concurrent cold starts. [Adapter](src/cloakix/ner/transformers_ner.py) · [Batch implementation](src/cloakix/masker.py) |
+| P1 | The hash operator truncates HMAC to 12 hex digits (48 bits). Values are linkable under a shared key. Normalized spellings can coincide. | Preserve the legacy output contract. Keep hashes out of restoration and identity keys. Introduce a separately versioned, tenant-scoped option for high-volume linkage if needed. [Operators](src/cloakix/operators.py) |
+| P1 | NER auto-detection checks for Transformers. Offline readiness also depends on PyTorch and cached revisions. The API imports Pydantic v2 functions via a transitive dependency. Docker uses a moving base tag and open-ended package constraints. | Declare direct runtime requirements, validate configuration on startup and test minimum and current supported dependencies. Pin deployment artifacts, verify licenses and hashes, scan builds and exercise offline startup with present and missing assets. [Package](pyproject.toml) · [Image](Dockerfile) |
+
+P0 items precede external processing or the next affected release. P1 items belong in the
+foundation work or must be resolved before the affected capability ships. Report sensitive
+findings privately through [SECURITY.md](SECURITY.md).
+
+## 3. Proposed architecture
+
+### Compatibility and extension points
+
+1. **Keep the public entry points.** Preserve `Masker`, `mask()`, `analyze()`, `mask_batch()`,
+   `Entity`, `MaskResult`, CLI defaults, the current REST schemas and the default
+   `ar,en` / `gcc,eg` / `healthcare` configuration. New packs and heavyweight services
+   are opt-in. Add keyword-only options and contract tests for existing callers.
+2. **Separate language from country.** Keep a common normalized view and its offset map.
+   Detect script runs, then score only enabled languages using local word and character
+   evidence. Honor explicit hints. Preserve unknown and mixed runs for whole-text rules
+   and an optional shared multilingual model. Never choose a country from language alone.
+   Keep the old route available during comparison. [Unicode scripts](https://www.unicode.org/reports/tr24/) · [Text segmentation](https://www.unicode.org/reports/tr29/)
+3. **Extend the existing packs.** Give each masker an immutable snapshot of entity
+   definitions, priorities, recognizer factories, patterns and context terms. Validate
+   conflicts during construction. Allow trusted application code to register new packs
+   without process-global mutation. Use this same catalog for API discovery and validation.
+4. **Separate detection from policy.** Add an internal candidate stage before filtering
+   and merging. Retain source, score, type and span for every contributor. The legacy
+   path keeps its current selection. A policy path considers all protected types, resolves
+   conflicts conservatively, then renders once. A shared score across rules and models
+   is a heuristic. Calibrate thresholds per recognizer and language on development data.
+5. **Keep state and transport optional.** The core imports neither providers nor a
+   database. Thin file, API and framework adapters call the same engine. A model adapter
+   accepts text windows plus offsets and returns the existing `Detection` type. Extend
+   `NerModelSpec` with backend, tokenizer, supported languages and artifact metadata
+   only when a second backend needs them.
+
+### Proposed module layout
+
+Extend the existing package incrementally. The tree shows proposed additions and the modules they reuse.
+
+```text
+src/cloakix/
+  masker.py, types.py, entities.py, merge.py, operators.py   existing public path
+  normalize.py, segments.py, routing.py                     spans and language decisions
+  packs.py, registry.py                                     per-instance extensions
+  languages/{ar,en,ur,hi,fr,de,es}.py                       context, titles, language rules
+  regions/{pk,in_,gb,us,fr,de,es}.py                        new packs beside GCC and Egypt
+  domains/healthcare.py, recognizers/                        reuse rules and validators
+  ner/{spec,transformers_ner,gliner_backend,runtime}.py     optional model adapters
+  policy/{rules,decision}.py                                pure policy evaluation
+  sessions/{service,memory,encrypted_store}.py              optional authorized restoration
+  gateway/{service,providers,streaming}.py                  transport and payload checks
+  integrations/{langchain,langgraph}.py                     optional framework adapters
+  documents/{text,csv_io,json_io,xlsx,pdf,docx}.py          format-specific readers and writers
+  api/                                                      existing routes plus opt-in routers
+benchmarks/{datasets,adapters,metrics,reports}/             manifests, scoring and reports
+tests/{contracts,multilingual,policy,gateway,documents}/    additions beside current tests
+examples/playground/                                        optional local developer app
+```
+
+The India pack can use `in_.py` internally and expose region code `in`. Country codes and
+language codes have separate registries.
+
+### Privacy boundary for Phase 2
+
+```mermaid
+flowchart TD
+    A[Authenticated application] --> B[Parse supported content and history]
+    B --> C[Local detection and input policy]
+    C -->|Blocked or incomplete| D[Return a safe error]
+    C -->|Approved masked payload| E[Provider adapter]
+    E --> F[Buffer, scan and apply output policy]
+    F -->|Unsafe or incomplete| D
+    F -->|Masked answer| G[Application]
+    F -->|Explicit permission| H[Local restoration service]
+    H --> G
+    C -. Optional mappings .-> V[(Scoped vault)]
+    H -. Authorized lookup .-> V
+```
+
+- **Policy.** Support detect, allow, mask, redact and block by direction, entity, confidence,
+  tenant and destination. A strict external route blocks unsupported inputs, unavailable
+  mandatory detectors or policy errors. Detection-only and allow decisions cannot override
+  its protection requirements. Offer local-only processing when raw-data egress is unacceptable.
+- **Session.** Keep irreversible replacement as the default. For an authorized session,
+  assign stable opaque tokens to exact originals. Bind mappings to authenticated tenant,
+  session, purpose and expiry. Limit restoration to tokens issued for the permitted exchange.
+  Literal input tags, fabricated tokens and expired mappings confer no authority. Never restore
+  secrets, tool arguments or outbound provider requests. Authorize each restoration independently.
+- **Storage.** Start with bounded memory, expiry checks on reads, automatic cleanup and
+  explicit deletion. Persistent storage requires authenticated encryption, separate key
+  management, rotation, atomic writes, expiry and deletion tests. Keep plaintext, prompts,
+  responses, keys and reversible tokens out of telemetry. [OWASP storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html)
+- **Gateway.** Begin with the text-only subset of `POST /v1/chat/completions` and a local
+  test provider. Resolve provider credentials from deployment secrets inside the adapter.
+  Inspect system messages, history, retrieval context, supported structured
+  fields, tool calls and results. Validate responses before release. In strict mode buffer
+  the full response, enforce a size bound and scan it before emitting any chunks. Reject
+  unsupported streaming or multimodal content explicitly. Retries may reuse only the
+  approved masked payload. [OWASP sensitive information disclosure](https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/)
+
+Restorable or linkable data is **pseudonymized**. Anonymization requires assessing whether
+people can still be identified from the released data and other available information.
+Masking alone cannot guarantee complete detection, anonymity or compliance.
+[ICO guidance](https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/data-sharing/anonymisation/)
+
+## 4. Model selection and evaluation
+
+### Candidates to compare
+
+Keep the existing two models as the reference. **Evaluate GLiNER Multi v2.1 first** for
+flexible multilingual labels, alongside an Urdu-specific XLM-R checkpoint if its training
+provenance is cleared. Measure the complete rules-plus-model pipeline. The trade-offs below
+were hypotheses for evaluation. The [Phase 1 comparison](benchmarks/REPORT.md)
+records the available candidates and [remaining exclusions](benchmarks/README.md).
+
+| Candidate | Role and license evidence | Trade-off to verify |
+|---|---|---|
+| Current rules, known values and city lists | Default baseline with no ML dependency. A second run enables the existing Arabic and English models. | Fast offline path for structured identifiers. Untitled names and unfamiliar locations need separate recall measurements. |
+| CAMeLBERT-Mix NER and dslim BERT-base NER | Keep the pinned Arabic and English checkpoints. Model cards declare Apache-2.0 and MIT respectively. The repository records revisions and ships license texts with Docker. [Arabic](https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-mix-ner) · [English](https://huggingface.co/dslim/bert-base-NER) · [Notices](NOTICE) | Existing filters and tests protect domain behavior. Two loaded models have separate startup and memory costs. Evaluate Gulf, Egyptian, English and mixed notes independently. |
+| GLiNER Multi v2.1 | Optional zero-shot candidate with configurable labels. The v2.1 card declares Apache-2.0. The older `gliner_multi` card declares CC BY-NC 4.0. Pin the exact checkpoint. [v2.1](https://huggingface.co/urchade/gliner_multi-v2.1) · [Earlier checkpoint](https://huggingface.co/urchade/gliner_multi) | Test label names and count on development data. Record the effect on CPU latency, memory and precision. The multilingual label alone gives no Urdu accuracy estimate. |
+| Urdu CLASSER XLM | Urdu-specific XLM-R NER candidate. Both cards display MIT. The linked dataset narrative lists five languages and omits Urdu. Confirm the exact training subset, rights and label mapping before adoption. [Model](https://huggingface.co/prachuryyaIITG/Urdu_CLASSER_XLM) · [Dataset](https://huggingface.co/datasets/prachuryyaIITG/CLASSER) | Useful specialist comparison. Larger weights and a separate runtime increase deployment cost. General NER labels require mapping and domain testing. |
+| XLM-R base | MIT multilingual encoder. Consider fine-tuning a shared token classifier only if ready-made candidates miss agreed quality targets. [Model card](https://huggingface.co/FacebookAI/xlm-roberta-base) | Requires licensed labeled spans, training, calibration and maintenance. Measure whether shared weights reduce total memory across enabled languages. |
+| Multilingual MiniLM | MIT encoder and optional CPU-focused student. The card specifies an XLM-R tokenizer with a BERT architecture. [Model card](https://huggingface.co/microsoft/Multilingual-MiniLM-L12-H384) | Requires an NER head and training or distillation. Test tokenizer offsets and compare full precision against an optional quantized build for recall loss and peak memory. |
+| IndicNER | Hindi specialist for Phase 3. The card lists Hindi among 11 languages and declares MIT. Its linked Naamapadam dataset displays CC0-1.0. [Model](https://huggingface.co/ai4bharat/IndicNER) · [Dataset](https://huggingface.co/datasets/ai4bharat/naamapadam) | Compare Hindi names and places against the shared model. Test Hindi–English switching independently. |
+
+For each candidate, record the exact revision, tokenizer, label map, artifact hashes, model
+and dataset terms, redistribution obligations and approved uses. Check upstream data and
+training rights separately from model-card metadata. Keep unresolved assets out of distributed
+images. Make downloads explicit and verify cached CPU startup with networking disabled.
+Run optional GPU trials on separate hardware and publish their configurations.
+
+### Reproducible benchmark protocol
+
+1. **Create a development set and a locked holdout.** Generate fictitious records with
+   reviewed original-text spans and clean controls. Split by template family and identity
+   before generation, record seeds, deduplicate across splits and publish manifests and
+   checksums. Require fluent review for each language and a dated license and provenance record for every dataset. Keep patient and enterprise records
+   out of examples, datasets and reports.
+2. **Cover the difficult cases.** Include Arabic dialects, English, Urdu, Roman Urdu,
+   Devanagari, Arabic–Urdu and Urdu–English switches, short ambiguous names, names inside
+   contact details, malformed numbers, punctuation, accented text, marks, joined words,
+   long inputs and negatives such as prices, dates and medication amounts. Track language,
+   region, script, entity, identifier format and evidence source independently.
+3. **Use REDACT as a separate external comparison.** Its published locked sample has 1,000
+   records across 25 language variants, including Arabic, English and Hindi. Urdu is absent.
+   Its gated, custom dataset terms permit defensive evaluation subject to conditions. Use
+   an approved local copy, record its version and preserve applicable notices. Keep it out
+   of training and tuning. Report its overlap metric separately from the stricter checks
+   below. [Dataset and splits](https://huggingface.co/datasets/guneeshv/REDACT-PII-Benchmark) · [Terms](https://huggingface.co/datasets/guneeshv/REDACT-PII-Benchmark/blob/main/LICENSE)
+4. **Compare like for like.** Run rules-only, current NER, each candidate plus the same rules,
+   standalone [Presidio](https://github.com/microsoft/presidio) and a standalone
+   [GLiNER PII detector](https://huggingface.co/knowledgator/gliner-pii-base-v1.0).
+   Pin each engine and its language assets. Publish label mappings, supported-language
+   coverage, exclusions and both common-label and full-task scores. Mark unsupported
+   combinations explicitly. Hold hardware, input lengths, thread counts and batch sizes fixed.
+5. **Freeze before scoring.** Select models, prompts, thresholds and budgets on development
+   data. Record the commit, local diff status and environment. Run the locked set once per
+   frozen candidate. If results drive design changes, use a fresh holdout for confirmation.
+   Release aggregate reports with counts, uncertainty and known limitations.
+
+| Measure | Definition |
+|---|---|
+| Exact detection | Match each predicted type and original `[start, end)` to at most one gold span. Report precision, recall, F1 and false-negative rate `FN / (TP + FN)` by language, entity and mixed-language slice, with micro and macro summaries. |
+| Over-masking | Report clean-record false-positive rate as changed clean records divided by all clean records. Also report the fraction of non-sensitive characters masked. Mark empty denominators as unavailable. |
+| Leakage | Count required mentions with any protected characters left visible, divided by required mentions. Also count sensitive documents with any such leak divided by sensitive documents. Evaluate final rendered output, including partial matches and repeated mentions. Report 95% intervals by document and test full and partial masking policies separately. |
+| Performance | Report cold load, warm p50/p95/p99 latency, documents and characters per second, CPU time, peak resident memory and optional GPU memory. Include hardware, versions, workload size, warm-ups, repetitions, concurrency and error counts. |
+
+**Proposed release targets.** For supported full-masking profiles, start with ≥99.5%
+recall for checksum-validated identifiers, ≥99% for phones, email and labeled MRNs, ≥97%
+person recall per supported language, ≤1% sensitive-document leakage and ≤3% non-sensitive
+characters removed. Freeze thresholds, sample sizes and allowable uncertainty before opening
+the holdout. A sparse slice stays experimental. Publish measured precision alongside recall.
+
+For established profiles, limit the recall drop to 0.5 percentage points per language.
+Cap increases in warm p95 latency and peak memory at 10% each relative to the frozen
+reference on identical hardware. These are proposed limits for regression testing.
+Prefer the lowest CPU and memory cost among candidates meeting these gates. Retain the
+existing defaults if none qualifies.
+
+## 5. Prioritized implementation checklist
+
+Each estimate is **engineering days for one experienced contributor**, including tests and
+documentation. S is 1–3 days, M is 4–7, L is 8–15 and XL is 16–30. Ranges exclude external
+reviews, hosted compute, annotation procurement and waiting time. Per-pack and per-provider
+estimates repeat for each item. Work is ordered by dependency within each phase. Link each
+completed item to a reviewed change and its test or evaluation evidence.
+
+### Release checks and Phase 1 approval
+
+- [x] **R0** Review published code and the local working tree, packs, dependencies, model declarations, documentation, tests and workflow status. Record results above.
+- [ ] **R1** Review the pending masking and performance fixes independently of the demo changes. Verify CLI, API and SDK outputs on a clean checkout of the intended release. **S** · Requires maintainer review.
+- [ ] **R2** Restore hosted check execution, run the existing matrix and record a green baseline. Add an offline model smoke job using pinned assets. **M** · Requires runner access and a model cache.
+- [ ] **R3** Correct privacy claims and examples, clarify optional model downloads, eliminate echoed input from validation details and validate service configuration. **M** · Requires API compatibility tests and review of error contracts.
+- [x] **R4** Maintainer approved Phase 1, including the proposed language sequence and benchmark criteria, on 14 December 2026.
+
+### Phase 1 · Multilingual foundation
+
+**Proposed sequence.** The language priorities put Hindi in the first group, while the
+implementation phases schedule its release in Phase 3. Include Devanagari, Hindi digits,
+offset fixtures and Hindi model screening in Phase 1. Ship Urdu and Pakistan first. Make
+Hindi and India the first Phase 3 release, followed by French and German, then Spanish.
+
+- [x] **F1** Established [synthetic v1](benchmarks/datasets/v1/manifest.json), [metrics](benchmarks/metrics.py), [CPU runner](benchmarks/run.py) and the pre-Phase 1 [rules](benchmarks/results/dev-rules.json) and [NER](benchmarks/results/dev-ner.json) baselines on 14 December 2026. Reference is 2b04e07 with the [pending fixes](benchmarks/reference.patch).
+  - [ ] Obtain independent fluent review of the synthetic labels before using the pilot for release decisions.
+- [x] **F2** Added per-request hints, [script routing](src/cloakix/segments.py), shared-script cues, undetermined runs, Devanagari digits, Unicode boundaries and [original-offset tests](tests/test_routing.py).
+- [x] **F3** Added [instance-scoped recognizer packs](docs/custom-packs.md) for patterns, context, types, priorities and recognizers. [SDK and API isolation tests](tests/test_packs.py) pass.
+- [x] **F4** Added experimental [Urdu rules](src/cloakix/languages/ur.py), healthcare terms, titles and introductions. Roman Urdu is a separate [evaluation slice](benchmarks/results/dev-expanded.json).
+  - [ ] Obtain fluent Urdu review of the boundaries and Roman Urdu pilot before promotion.
+- [x] **F5** Added the opt-in [Pakistan pack](src/cloakix/regions/pk.py). [Format evidence and scope](docs/urdu-pakistan.md) cover identity, phones, cities, IBAN, passports, tax and postal codes. [Pack tests](tests/test_urdu_pakistan.py) pass.
+- [x] **F6** Added [serialized startup and shared pipelines](src/cloakix/ner/transformers_ner.py), 32-token overlap and four-run inference batches. [Concurrent startup and retry tests](tests/test_ner_runtime.py) and [real offline window tests](tests/test_ner.py) pass.
+- [x] **F7** Recorded a [nine-profile CPU comparison and recommendation](benchmarks/REPORT.md) with original and expanded profiles, Presidio, GLiNER PII and GLiNER Multi v2.1. [Model artifacts](benchmarks/artifacts.json) and [license decisions](benchmarks/README.md) are documented. No new model is distributed.
+  - [ ] Follow up separately on gated IndicNER and REDACT access and Urdu CLASSER training provenance. XLM-R and MiniLM would require a separate training decision.
+  - [x] Investigate Urdu registration labels, untitled names and Roman Urdu false positives. See the [pilot](benchmarks/LANGUAGES.md) and [follow-up](benchmarks/SOUTH_ASIAN.md).
+  - [ ] Before promotion, review default rules latency and validate on fresh, independently reviewed data.
+
+For Pakistan, start with the official 13-digit identity-number guidance, the national
+numbering plan and the State Bank's IBAN guidance. Use context for ambiguous forms.
+Require a documented source for each checksum. Treat format matches as evidence for masking, without inferring that a number was issued. [FBR registration guide](https://iris.fbr.gov.pk/templates/IRIS_Registration_2.0_User_Manual.pdf) · [ITU Pakistan plan](https://www.itu.int/oth/T02020000A1/en) · [State Bank of Pakistan](https://www.sbp.org.pk/circulars/psd-circular-no-02-of-2012)
+
+**Acceptance**
+
+Local verification on 14 December 2026 used Windows and Python 3.12.11.
+With `HF_HUB_OFFLINE=1`, `python -m pytest -o addopts= --cov=cloakix -q` passed
+378 tests with 96% statement coverage. Ruff lint and formatting, mypy and
+`git diff --check` passed. The hosted matrix remains a separate release check.
+
+- [x] Existing contracts and regression cases pass locally. Installed the wheel offline with no dependencies and verified the SDK and CLI with Torch and Transformers absent. [Independent pack tests](tests/test_urdu_pakistan.py) cover Urdu with GCC regions and English with Pakistan.
+- [x] [Gold offsets](benchmarks/test_metrics.py), [mixed-script and combining marks](tests/test_routing.py), [expansion overlap](tests/test_packs.py) and [model windows](tests/test_ner.py) pass. [Routing limitations](docs/urdu-pakistan.md) describe ambiguity and unsupported inputs.
+- [x] The [regional sources](docs/urdu-pakistan.md) and [tests](tests/test_urdu_pakistan.py) cover formats, ambiguous inputs and IBAN checksums. A [second offline CPU run](benchmarks/results/reproduction.json) reproduced all nine profiles' detection counts. [Timing variance and missed targets](benchmarks/REPORT.md#cpu-measurements) are recorded. New language and regional coverage remains experimental.
+
+### Phase 2 · Policy, reversible sessions and the LLM gateway
+
+- [ ] **G1** Add directional policy decisions, per-type thresholds and conservative overlap handling. Add API key, access token, password and credential detection with synthetic fixtures. **L** · Requires F1, F3 and an agreed sensitivity taxonomy.
+- [ ] **G2** Add authenticated tenant context, separate mask and restore permissions, limits, readiness and metadata-only audits. **L** · Requires G1, an identity provider interface and a deployment threat model.
+- [ ] **G3** Implement opt-in in-memory sessions with stable opaque placeholders, expiry, cleanup, quotas and purpose-bound restoration. **L** · Requires G1–G2 and security review.
+- [ ] **G4** Add optional encrypted persistence, rotation, atomic updates, isolation and deletion. **XL** · Requires G3, a storage backend, key management and a retention policy.
+- [ ] **G5** Build the optional FastAPI chat route, local mock transport, history and tool scanning, input and output checks and strict buffered streaming. **XL** · Requires G1–G2 and F6. Enable restoration only through G3 or G4.
+- [ ] **G6** Add OpenAI-compatible and self-hosted endpoints, Ollama, Anthropic and Gemini adapters behind one transport contract. **M per adapter** · Requires G5 and provider-specific fixtures for supported fields, errors and streaming.
+- [ ] **G7** Add optional LangChain and LangGraph integrations covering tool payloads, callbacks and stored conversation state. **M per integration** · Requires G5 and supported framework versions.
+
+**Acceptance**
+
+- [ ] The default path retains no restoration mappings. All authorized synthetic round trips recover the exact originals. Cross-tenant, wrong-session, expired, forged, replayed outside scope and unauthorized requests restore zero values.
+- [ ] A recording mock provider observes zero protected fixture values across history, retrieval, tools, retries and errors. Unsupported inputs and failed mandatory scans cause zero outbound calls. No unchecked response bytes reach clients, including values split across chunks.
+- [ ] Logs, traces and metrics contain zero synthetic sensitive markers. Expiry, deletion, key rotation, concurrency and cancellation tests pass for each enabled backend. Provider and framework conformance tests run without paid API calls.
+
+### Phase 3 · International expansion
+
+The requested language work started ahead of the release sequence. Language
+selection and country-specific identifier validation have independent checklists.
+
+- [x] Research multilingual checkpoints, training-language coverage and language-specific cues.
+- [x] Implement [six configurable language packs](src/cloakix/languages) and a single opt-in [shared checkpoint](src/cloakix/ner/multilingual.py).
+- [x] Exercise offline SDK, CLI and API masking, including original offsets and batch order in [language tests](tests/test_language_packs.py).
+- [x] Complete the [six-language evaluation](benchmarks/LANGUAGES.md) on the frozen synthetic data. Four candidate models screened, three configurations evaluated on held-out examples, 411 tests passed offline with 97% line coverage.
+- [x] Reproduce the three name leaks and add [regression tests](tests/test_subject_names.py) for full spans, original offsets and batch masking.
+- [x] Recognize multiword subjects in Urdu and Hindi visit and report sentences. Test time words, titles and ordinary text as negative cases.
+- [x] Improve Roman Urdu introductions, informal lowercase names, routing alongside English and boundaries around instructions and insurance labels.
+- [x] Compare the [revised detector](benchmarks/SOUTH_ASIAN.md) against the prior version. Both model configurations covered all 54 original held-out values and all 24 additional names with no changes to the 30 clean records. All 443 tests passed offline with 97% line coverage.
+- [ ] Improve recognition of standalone Hindi names without titles or sentence context. Include clean two-word phrases to check overmasking.
+- [ ] Obtain independent fluent review and resolve remaining misses before production promotion.
+
+- [ ] **I1** Release Hindi and India first. Evaluate IndicNER, Hindi–English routing, names, regional phone, national ID, tax, passport, postal and banking rules. **L per language or region pack** · Requires F2–F7, native review and issuer documentation.
+- [ ] **I2** Add UK and US packs, followed by country-specific European packs. Cover local phones, government and tax IDs, passports, postal and banking formats where applicable. **L per region** · Requires F5's validation protocol and country reviewers.
+- [x] **I3 pilot** French, German and Spanish introductions, accented and compound names, healthcare and postal labels, and same-script routing are implemented locally.
+- [ ] **I3 release** Validate address coverage and code-switching against reviewed corpora with independent language reviewers.
+- [ ] **I4** Add distinct date of birth, street address, MAC, employee and customer identifiers and shared tax-ID semantics. **M per entity family** · Requires F3 and G1. Define compatibility with existing DATE, ADDRESS and reference tags.
+- [ ] **I5** Extend benchmark slices and compare quantization and microbatching on supported CPU and optional GPU targets. **L** · Requires I1–I4 and fixed workloads.
+
+**Acceptance**
+
+- [ ] Every shipped pack can be independently enabled or disabled. Each format records the issuing authority, reference date, validation strength and negative examples. Language routing stays independent of region selection.
+- [ ] Each supported language and mixed-language cohort has independent precision, recall, leakage and cost results. Existing Arabic and English profiles pass the frozen regression limits. Publish unresolved gaps by language and entity.
+- [ ] Optimized models pass the same quality and offset tests as reference builds. Report memory, speed and any quality change for each supported device.
+
+### Phase 4 · Documents, deployment and community
+
+- [ ] **D1** Add streaming TXT and CSV, selected columns, sensitive fields and nested JSON paths. Use explicit field policies before free-text detection. **L** · Requires G1, a file policy schema and bounded I/O.
+- [ ] **D2** Add optional Excel and DOCX readers and writers. Cover hidden sheets, formulas and cached values, headers, comments, tracked changes and metadata. **L per format** · Requires D1, parser license review and round-trip fixtures.
+- [ ] **D3** Add PDF text extraction and actual content redaction with independent extraction and visual verification. Inventory metadata, attachments and image layers. **XL** · Requires D1, a reviewed PDF library and a declared supported subset. OCR is a separate **XL** option.
+- [ ] **D4** Add bounded batch execution, backpressure, cancellation, atomic file output, safe retries, privacy-safe metrics and deployment guides. **L** · Requires F6, G2 and D1.
+- [ ] **D5** Package the existing sibling playground after code and license review. Use loopback defaults, synthetic examples, local assets and no retained input. **M** · Requires F3 and G1.
+- [ ] **D6** Build and install wheel and source archives in clean environments, scan dependencies and images, generate an inventory of shipped components and test signed or trusted releases against a staging index. **L** · Requires R2, approved publishing identity and artifact review.
+- [ ] **D7** Publish reproducible aggregate reports, API examples, architecture diagrams and extension recipes. Update the README, contribution guide, security policy and changelog for each supported release. **M** · Requires verified reports and package tests.
+
+**Acceptance**
+
+- [ ] Text and structured fixtures preserve unselected fields, row order, types and Unicode. Test quoted newlines, nested arrays, consistency across chunks and bounded peak memory on a declared large-file workload.
+- [ ] Reopen each supported output and inspect hidden content, metadata and extracted text for synthetic markers. Verify actual removal in PDFs. Strict mode rejects unsupported scans, images, embedded objects and layouts without publishing a partial result.
+- [ ] A clean installation runs offline using prepared assets. CI passes on supported platforms, scans have reviewed outcomes, and the release inventory includes licenses and versions. A contributor can run the playground and add an example pack from the published guide.
+
+## 6. Approval checkpoint
+
+The maintainer approved **Phase 1, F1–F7** with the proposed language sequence.
+Start with the baseline report and test corpus. The first feature release targets
+independently configurable Urdu and Pakistan support. The benchmark will inform the model
+decision. Gateway deployment, storage and publishing belong to later phases.

@@ -1,0 +1,42 @@
+{"language":"ar","region":"sa","family":"clinic-intro","sample":"اسمي [PERSON:نورة الحربي]، جوالي [PHONE:٠٥٥١٢٣٤٥٦٧]"}
+{"language":"ar","region":"sa","family":"relative","sample":"ابني [PERSON:فهد] تعب كثير"}
+{"language":"ar","region":"eg","family":"egypt-file","sample":"رقم الملف [MRN:523871] في [LOCATION:القاهرة]"}
+{"language":"ar","region":"sa","family":"marks","sample":"الدكتورة [PERSON:نُورَة] ممتازة"}
+{"language":"ar","region":"sa","family":"compact-phone","sample":"اتصل على [PHONE:٠٥٥​٩٩٩٨٨٧٧]"}
+{"language":"ar","region":"sa","family":"opinion","sample":"الممرضة لطيفة جدا"}
+{"language":"ar","region":"eg","family":"duration","sample":"استنيت ٢٠ دقيقة ومحدش رد"}
+{"language":"en","region":"ae","family":"support","sample":"Contact Dr. [PERSON:Mina West] at [EMAIL:mina.west@example.org]."}
+{"language":"en","region":"sa","family":"staff","sample":"Patient [PERSON:Omar Khan] called."}
+{"language":"en","region":"gb","family":"uk-mail","sample":"Send it to [EMAIL:zoe+care@example.org]."}
+{"language":"en","region":"ae","family":"prefix","sample":"Call [PHONE:+971 50 123 4567] before noon."}
+{"language":"en","region":"sa","family":"file-booking","sample":"Check MRN [MRN:MX-44018]."}
+{"language":"en","region":"sa","family":"dose","sample":"Dose 2 x 500mg daily"}
+{"language":"en","region":"sa","family":"role-negative","sample":"The nurse missed my dose."}
+{"language":"en","region":"sa","family":"calendar","sample":"Visit on [DATE:5 March 2026]."}
+{"language":"en","region":"sa","family":"accent","sample":"Dr. [PERSON:José García] was helpful."}
+{"language":"ur","region":"pk","family":"self","sample":"میرا نام [PERSON:علی خان] ہے۔"}
+{"language":"ur","region":"pk","family":"doctor","sample":"ڈاکٹر [PERSON:عائشہ صدیقی] بہت اچھی ہیں۔"}
+{"language":"ur","region":"pk","family":"city","sample":"میں [LOCATION:کراچی] میں ہوں۔"}
+{"language":"ur","region":"pk","family":"pak-file","sample":"میرا فائل نمبر [MRN:48271] ہے۔"}
+{"language":"ur","region":"pk","family":"pak-national","sample":"شناختی کارڈ نمبر [NATIONAL_ID:۳۵۲۰۲-۱۲۳۴۵۶۷-۱] ہے۔"}
+{"language":"ur","region":"pk","family":"pak-cell","sample":"میرا موبائل نمبر [PHONE:0300 1234567] ہے۔"}
+{"language":"ur","region":"pk","family":"pak-insurance","sample":"بیمہ نمبر [INSURANCE_NUMBER:IN-34512]"}
+{"language":"ur","region":"pk","family":"role-opinion","sample":"ڈاکٹر بہت اچھے ہیں۔"}
+{"language":"ur","region":"pk","family":"price","sample":"قیمت ۵۰۰ روپے ہے۔"}
+{"language":"ur-Latn","region":"pk","family":"latin-self","sample":"Mera naam [PERSON:Sana Noor] hai."}
+{"language":"ur-Latn","region":"pk","family":"latin-cell","sample":"Mera mobile [PHONE:0321-7654321] hai."}
+{"language":"ur-Latn","region":"pk","family":"latin-time","sample":"Mujhe kal aana hai."}
+{"language":"ur-en","region":"pk","family":"appointment","sample":"ڈاکٹر [PERSON:زین احمد] sent [EMAIL:clinic@example.org]"}
+{"language":"ur-en","region":"pk","family":"file-mixed","sample":"Please check میرا فائل نمبر [MRN:UX-54290] ہے"}
+{"language":"ar-ur","region":"sa","family":"shared","sample":"شكرا للدكتور [PERSON:خالد]، میرا نام [PERSON:حمزہ] ہے۔"}
+{"language":"ar-en","region":"sa","family":"two-scripts","sample":"Dr. [PERSON:Sara Bell] من [LOCATION:جدة]"}
+{"language":"ar-en","region":"eg","family":"email-switch","sample":"البريد [EMAIL:support@example.org] للمساعدة"}
+{"language":"hi","region":"in","family":"hindi-self","sample":"मेरा नाम [PERSON:सीमा वर्मा] है।"}
+{"language":"hi","region":"in","family":"hindi-digits","sample":"मेरा नंबर [PHONE:+९१ ९८७६५ ४३२१०] है।"}
+{"language":"hi","region":"in","family":"hindi-control","sample":"दवा दिन में दो बार लें।"}
+{"language":"en","region":"pk","family":"pak-iban","sample":"IBAN [IBAN:PK36SCBL0000001123456702]"}
+{"language":"en","region":"pk","family":"pak-ntn","sample":"NTN [REFERENCE_NUMBER:7283612]"}
+{"language":"en","region":"pk","family":"pak-cn","sample":"CNIC [NATIONAL_ID:4510298765432]"}
+{"language":"en","region":"pk","family":"non-id","sample":"The faulty code was 12-45-2."}
+{"language":"en","region":"sa","family":"repeat","sample":"Call [PHONE:0552223344] or [PHONE:055 222 3344] again."}
+{"language":"en","region":"sa","family":"long","sample":"Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Please wait. Dr. [PERSON:Tara Brown] called."}

@@ -10,9 +10,13 @@ from __future__ import annotations
 import os
 import re
 import threading
-from collections.abc import Iterable
+import unicodedata
+from collections.abc import Iterable, Iterator, Sequence
+from itertools import islice
 from typing import Any
+from weakref import WeakValueDictionary
 
+from cloakix.ner.multilingual import LABEL_PREFIXES
 from cloakix.ner.spec import NerModelSpec
 from cloakix.normalize import fold, fold_keep_maqsura
 from cloakix.recognizers.base import AnalysisInput, Detection, Recognizer
@@ -20,29 +24,55 @@ from cloakix.recognizers.names import AR_NAME_CONNECTORS, EN_NAME_CONNECTORS
 
 INSTALL_HINT = 'NER models need extra packages: pip install "cloakix[ner]"'
 
-_WORD = re.compile(r"[^\W_]+")  # letters and digits; splits "didn't" and "Al-Qahtani"
+_WORD = re.compile(
+    r"(?:[^\W_]|[\u0300-\u036f\u0900-\u0903\u093a-\u094f\u0951-\u0957\u0962-\u0963])+"
+)
 _CONNECTORS = AR_NAME_CONNECTORS | EN_NAME_CONNECTORS
 
 
-def _chunks(text: str, max_chars: int) -> list[tuple[int, str]]:
-    """Split text at whitespace into pieces of at most ``max_chars`` (with offsets)."""
-    pieces = []
+_LOAD_LOCK = threading.Lock()
+_BATCH_SIZE = 4
+_STRIDE = 32
+
+
+class _SharedPipeline:
+    """Keep the tokenizer lock and model alive for as long as any user needs them."""
+
+    def __init__(self, pipe: Any) -> None:
+        self.pipe = pipe
+        self.lock = threading.Lock()
+
+
+_CACHE: WeakValueDictionary[tuple[str, str, int | str], _SharedPipeline] = WeakValueDictionary()
+
+
+def _chunks(text: str, max_chars: int) -> Iterator[tuple[int, str]]:
+    """Bound tokenizer input memory. Each piece also gets overlapping token windows."""
     start = 0
     while start < len(text):
         end = min(len(text), start + max_chars)
         if end < len(text):
-            cut = text.rfind(" ", start, end)
+            cut = text.rfind(" ", start + max_chars // 2, end)
             if cut > start:
                 end = cut
-        pieces.append((start, text[start:end]))
-        start = end
-    return pieces
+        yield start, text[start:end]
+        if end == len(text):
+            return
+        overlap = min(128, max_chars // 4)
+        start = max(start + 1, end - overlap)
+        boundary = text.find(" ", start, min(start + overlap // 2, end))
+        if boundary >= 0:
+            start = boundary + 1
 
 
 def _expand_to_word(text: str, start: int, end: int) -> tuple[int, int]:
-    while start > 0 and text[start - 1].isalnum():
+    while start > 0 and (
+        text[start - 1].isalnum() or unicodedata.category(text[start - 1]).startswith("M")
+    ):
         start -= 1
-    while end < len(text) and text[end].isalnum():
+    while end < len(text) and (
+        text[end].isalnum() or unicodedata.category(text[end]).startswith("M")
+    ):
         end += 1
     return start, end
 
@@ -71,7 +101,7 @@ class TransformersNerRecognizer(Recognizer):
         self,
         spec: NerModelSpec,
         device: int | str | None = None,
-        max_chars: int = 1000,
+        max_chars: int = 4096,
         ignore: Iterable[str] = (),
         common_words: Iterable[str] = (),
         name_like_words: Iterable[str] = (),
@@ -79,10 +109,14 @@ class TransformersNerRecognizer(Recognizer):
         non_name_patterns: Iterable[str] = (),
         vocabulary_min_score: float = 0.9,
         lone_word_min_score: float = 0.8,
+        languages: Iterable[str] | None = None,
     ) -> None:
         self.spec = spec
+        self.languages = frozenset(languages if languages is not None else (spec.language,))
         self.name = f"ner_{spec.language}"
-        self.device = -1 if device is None else device
+        if max_chars < 1:
+            raise ValueError("max_chars must be positive")
+        self.device = -1 if device is None or device == "cpu" else device
         self.max_chars = max_chars
         self.ignore = frozenset(fold(w).strip() for w in ignore if w.strip())
         self.common_words = frozenset(fold_keep_maqsura(w) for w in common_words)
@@ -92,6 +126,7 @@ class TransformersNerRecognizer(Recognizer):
         self._non_name = re.compile("|".join(f"(?:{p})" for p in patterns)) if patterns else None
         self.vocabulary_min_score = vocabulary_min_score
         self.lone_word_min_score = lone_word_min_score
+        self._shared: _SharedPipeline | None = None
         self._pipe: Any = None
         self._lock = threading.Lock()
 
@@ -136,6 +171,17 @@ class TransformersNerRecognizer(Recognizer):
         """Download (if needed) and load the model. Called lazily on first use."""
         if self._pipe is not None:
             return
+        key = (self.spec.model_id, self.spec.revision, self.device)
+        with _LOAD_LOCK:
+            shared = _CACHE.get(key)
+            if shared is None:
+                shared = _SharedPipeline(self._create_pipeline())
+                _CACHE[key] = shared
+            self._shared = shared
+            self._lock = shared.lock
+            self._pipe = shared.pipe
+
+    def _create_pipeline(self) -> Any:
         try:
             from transformers import pipeline
             from transformers.utils import logging as hf_logging
@@ -153,13 +199,22 @@ class TransformersNerRecognizer(Recognizer):
         conversion = os.environ.get("DISABLE_SAFETENSORS_CONVERSION")
         os.environ["DISABLE_SAFETENSORS_CONVERSION"] = "1"
         try:
-            self._pipe = pipeline(
+            pipe = pipeline(
                 "token-classification",
                 model=self.spec.model_id,
                 revision=self.spec.revision,
                 aggregation_strategy="simple",
                 device=self.device,
+                stride=_STRIDE,
+                use_fast=True,
             )
+            # Some pinned tokenizers use an effectively infinite default length.
+            if pipe.tokenizer is None:
+                raise RuntimeError("The NER pipeline requires a fast tokenizer")
+            pipe.tokenizer.model_max_length = min(
+                pipe.tokenizer.model_max_length, pipe.model.config.max_position_embeddings
+            )
+            return pipe
         finally:
             hf_logging.set_verbosity(verbosity)
             if progress:
@@ -170,26 +225,63 @@ class TransformersNerRecognizer(Recognizer):
                 os.environ["DISABLE_SAFETENSORS_CONVERSION"] = conversion
 
     def analyze(self, data: AnalysisInput) -> list[Detection]:
-        segments = [s for s in data.segments if s[2] == self.spec.language]
-        if not segments:
-            return []
-        self.load()
-        out = []
-        for seg_start, seg_end, _ in segments:
-            for offset, chunk in _chunks(data.text[seg_start:seg_end], self.max_chars):
-                with self._lock:  # tokenizers are not safe for concurrent calls
-                    predictions = self._pipe(chunk)
-                base = seg_start + offset
+        return self.analyze_batch([data])[0]
+
+    def analyze_batch(self, inputs: Sequence[AnalysisInput]) -> list[list[Detection]]:
+        """Group at most four same-model runs without concatenating documents."""
+        out: list[list[Detection]] = [[] for _ in inputs]
+        windows = (
+            (i, start + offset, chunk, lang)
+            for i, data in enumerate(inputs)
+            for start, end, lang in data.segments
+            if lang in self.languages
+            for offset, chunk in _chunks(data.text[start:end], self.max_chars)
+        )
+        while batch := list(islice(windows, _BATCH_SIZE)):
+            self.load()
+            chunks = [chunk for _, _, chunk, _ in batch]
+            with self._lock:
+                if len(chunks) == 1:
+                    results = [self._pipe(chunks[0])]
+                else:
+                    results = self._pipe(chunks, batch_size=_BATCH_SIZE, num_workers=0)
+            for (index, base, chunk, lang), predictions in zip(batch, results, strict=True):
+                text = inputs[index].text
+                prefix = LABEL_PREFIXES.get(lang)
+                # A model may split a multiword label into several predictions.
+                # Only trim tokens in a confirmed phrase, never the value after it.
+                label_ends = (
+                    {
+                        pos: match.end()
+                        for match in prefix.finditer(chunk)
+                        for pos in range(match.start(), match.end())
+                    }
+                    if prefix
+                    else {}
+                )
                 for p in predictions:
                     entity_type = self.spec.label_map.get(str(p["entity_group"]))
-                    if entity_type is None or p["start"] is None:
+                    if entity_type is None or p["start"] is None or p["end"] is None:
                         continue
-                    start, end = _expand_to_word(data.text, base + p["start"], base + p["end"])
-                    span = self._refine(data.text, entity_type, start, end)
+                    # Never expand across a script switch or document boundary.
+                    left, right = p["start"], p["end"]
+                    while left < right and chunk[left].isspace():
+                        left += 1
+                    while right > left and chunk[right - 1].isspace():
+                        right -= 1
+                    if left >= right:
+                        continue
+                    left, right = _expand_to_word(chunk, left, right)
+                    left = label_ends.get(left, left)
+                    while left < right and chunk[left].isspace():
+                        left += 1
+                    if left >= right:
+                        continue
+                    span = self._refine(text, entity_type, base + left, base + right)
                     if span is None:
                         continue
                     score = float(p["score"])
-                    if entity_type == "PERSON" and self._drop_single_word(data.text, *span, score):
+                    if entity_type == "PERSON" and self._drop_single_word(text, *span, score):
                         continue
-                    out.append(Detection(entity_type, *span, score, self.name))
+                    out[index].append(Detection(entity_type, *span, score, self.name))
         return out

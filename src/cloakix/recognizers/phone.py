@@ -36,6 +36,7 @@ class PhoneRule:
 # A run of digits with optional separators: "+966 55 123 4567", "(055) 123-4567", "0551234567".
 _CANDIDATE = re.compile(r"(?<![0-9A-Za-z])(?:\+|\()?[0-9][0-9 \-.()]*[0-9](?![0-9A-Za-z])")
 _GROUP = re.compile(r"\+?[0-9]+")
+_SEPARATORS = str.maketrans("", "", " +-.()")
 _YEAR = r"(?:19|20|13|14)[0-9]{2}"
 _DATE_SHAPE = re.compile(
     r"[0-9]{1,2}[\-.][0-9]{1,2}[\-.][0-9]{2,4}|[0-9]{4}[\-.][0-9]{1,2}[\-.][0-9]{1,2}"
@@ -115,7 +116,8 @@ class PhoneRecognizer(Recognizer):
                 (cand.start() + g.start(), cand.start() + g.end())
                 for g in _GROUP.finditer(cand.group())
             ]
-            sizes = [sum(c.isdigit() for c in text[s:e]) for s, e in groups]
+            # Every group contains ASCII digits and optionally one leading plus sign.
+            sizes = [e - s - int(text[s] == "+") for s, e in groups]
             i = 0
             while i < len(groups):
                 # Windows of groups starting at group i, up to MAX_DIGITS digits, so even a
@@ -127,11 +129,12 @@ class PhoneRecognizer(Recognizer):
                 hit = None
                 # Longest valid number starting at group i wins.
                 for j in range(last, i - 1, -1):
+                    if total < 7:
+                        break
+                    total -= sizes[j]
                     start, end = groups[i][0], groups[j][1]
                     raw = text[start:end]
-                    digits = "".join(c for c in raw if c.isascii() and c.isdigit())
-                    if len(digits) < 7 or _DATE_SHAPE.fullmatch(raw):
-                        continue
+                    digits = raw.translate(_SEPARATORS)
                     international = raw.startswith("+") or digits.startswith("00")
                     if digits.startswith("00"):
                         digits = digits[2:]
@@ -139,7 +142,7 @@ class PhoneRecognizer(Recognizer):
                     if key not in cache:
                         cache[key] = self._classify(*key)
                     result = cache[key]
-                    if result is not None:
+                    if result is not None and not _DATE_SHAPE.fullmatch(raw):
                         hit = (start, end, result, j)
                         break
                 if hit is None:

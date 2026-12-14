@@ -1,0 +1,72 @@
+{"language":"ur","sample":"میرا نام [PERSON:حنا ملک] ہے۔"}
+{"language":"ur","sample":"ڈاکٹر [PERSON:علی رضا] بہت اچھے ہیں۔"}
+{"language":"ur","sample":"[PERSON:سارہ خان] کل آئیں گی۔"}
+{"language":"ur","sample":"[PERSON:احمد فاروق] نے فون کیا۔"}
+{"language":"ur","sample":"[PERSON:نور فاطمہ]"}
+{"language":"ur","sample":"ہسپتال کا رجسٹریشن نمبر [MRN:48721] ہے۔"}
+{"language":"ur","sample":"انشورنس نمبر [INSURANCE_NUMBER:AL-30428]"}
+{"language":"ur","sample":"پاسپورٹ [PASSPORT:AB4582147]"}
+{"language":"ur","sample":"مریض [PERSON:رضوان علی] کو دوا دیں۔"}
+{"language":"ur","sample":"ڈاکٹر دستیاب نہیں ہیں۔"}
+{"language":"ur","sample":"بہت شکریہ۔"}
+{"language":"ur","sample":"کیا آپ کا نام درج ہے؟"}
+{"language":"ur-Latn","sample":"Mera naam [PERSON:Hina Mirza] hai."}
+{"language":"ur-Latn","sample":"mera nam [PERSON:zubair khan] hai"}
+{"language":"ur-Latn","sample":"[PERSON:Sana Arif] kal aayengi."}
+{"language":"ur-Latn","sample":"[PERSON:Shahid Abbas] ne phone kiya."}
+{"language":"ur-Latn","sample":"[PERSON:Manal Tariq]"}
+{"language":"ur-Latn","sample":"Meri file ka number [MRN:41039] hai."}
+{"language":"ur-Latn","sample":"Mera passport [PASSPORT:HP1594031] hai."}
+{"language":"ur-Latn","sample":"Doctor [PERSON:Farah Saeed] se baat hui."}
+{"language":"ur-Latn","sample":"Naam: [PERSON:Maheen Raza]"}
+{"language":"ur-Latn","sample":"Doctor bahut ache hain."}
+{"language":"ur-Latn","sample":"Mujhe kal aana hai."}
+{"language":"ur-Latn","sample":"Aap ka naam kya hai?"}
+{"language":"hi","sample":"मेरा नाम [PERSON:सीमा वर्मा] है।"}
+{"language":"hi","sample":"डॉ. [PERSON:रवि गुप्ता] कल आएंगे।"}
+{"language":"hi","sample":"[PERSON:समीरा खान] ने फोन किया।"}
+{"language":"hi","sample":"[PERSON:रोहित सिंह] से बात हुई।"}
+{"language":"hi","sample":"[PERSON:प्रिया मिश्रा]"}
+{"language":"hi","sample":"फ़ाइल नंबर [MRN:४८२१३]"}
+{"language":"hi","sample":"बीमा संख्या [INSURANCE_NUMBER:HI-12938]"}
+{"language":"hi","sample":"पासपोर्ट नंबर [PASSPORT:GU2145873]"}
+{"language":"hi","sample":"श्रीमती [PERSON:पूजा शर्मा] को बुलाएँ।"}
+{"language":"hi","sample":"डॉक्टर अच्छे हैं।"}
+{"language":"hi","sample":"मुझे दर्द है।"}
+{"language":"hi","sample":"आपका नाम क्या है?"}
+{"language":"fr","sample":"Je m’appelle [PERSON:Léa Dupont]."}
+{"language":"fr","sample":"Mme [PERSON:Noémie Legrand] arrivera demain."}
+{"language":"fr","sample":"[PERSON:Luc Moreau] a appelé."}
+{"language":"fr","sample":"[PERSON:Élise Bernard] sera présente."}
+{"language":"fr","sample":"[PERSON:Jean-Pierre Martin]"}
+{"language":"fr","sample":"Numéro de dossier [MRN:72461]"}
+{"language":"fr","sample":"Assurance [INSURANCE_NUMBER:FR-92718]"}
+{"language":"fr","sample":"Passeport [PASSPORT:KB2051613]"}
+{"language":"fr","sample":"Monsieur [PERSON:Hugo de la Tour] est arrivé."}
+{"language":"fr","sample":"Le docteur est absent."}
+{"language":"fr","sample":"Merci beaucoup."}
+{"language":"fr","sample":"Quel est votre nom ?"}
+{"language":"de","sample":"Ich heiße [PERSON:Lena Müller]."}
+{"language":"de","sample":"Frau [PERSON:Anna-Lena Weber] kommt morgen."}
+{"language":"de","sample":"[PERSON:Markus Bauer] hat angerufen."}
+{"language":"de","sample":"[PERSON:Nils Berger] wartet draußen."}
+{"language":"de","sample":"[PERSON:Birgit König]"}
+{"language":"de","sample":"Patientennummer [MRN:58204]"}
+{"language":"de","sample":"Versicherungsnummer [INSURANCE_NUMBER:DE-52084]"}
+{"language":"de","sample":"Reisepass [PASSPORT:KM6520741]"}
+{"language":"de","sample":"Herr [PERSON:Paul von Stein] ist hier."}
+{"language":"de","sample":"Der Arzt ist gut."}
+{"language":"de","sample":"Vielen Dank für Ihre Hilfe."}
+{"language":"de","sample":"Wie heißen Sie?"}
+{"language":"es","sample":"Me llamo [PERSON:Lucía García]."}
+{"language":"es","sample":"La Dra. [PERSON:Elena Martín] viene hoy."}
+{"language":"es","sample":"[PERSON:Pedro López] llamó ayer."}
+{"language":"es","sample":"[PERSON:Carla Ruiz] espera fuera."}
+{"language":"es","sample":"[PERSON:Juan Pérez Gómez]"}
+{"language":"es","sample":"Número de historia clínica [MRN:65932]"}
+{"language":"es","sample":"Nº de póliza [INSURANCE_NUMBER:ES-94725]"}
+{"language":"es","sample":"Pasaporte [PASSPORT:LG1076354]"}
+{"language":"es","sample":"Señora [PERSON:Ana de la Cruz] está aquí."}
+{"language":"es","sample":"El doctor es amable."}
+{"language":"es","sample":"Muchas gracias por su ayuda."}
+{"language":"es","sample":"¿Cómo se llama?"}

@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-from cloakix.languages import ar, en
+from cloakix.languages import ar, en, hi, latin, ur
 from cloakix.packs import LanguagePack
 
 LANGUAGES: dict[str, LanguagePack] = {
-    ar.PACK.code: ar.PACK,
-    en.PACK.code: en.PACK,
+    pack.code.lower(): pack
+    for pack in (ar.PACK, en.PACK, ur.PACK, ur.ROMAN, hi.PACK, latin.FR, latin.DE, latin.ES)
 }
 
 __all__ = ["LANGUAGES"]

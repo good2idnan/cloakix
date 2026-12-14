@@ -37,7 +37,6 @@ except ImportError as exc:  # pragma: no cover - depends on environment
     raise ImportError('The API needs extra packages: pip install "cloakix[api]"') from exc
 
 from cloakix import __version__
-from cloakix.entities import ENTITIES
 from cloakix.masker import Masker
 
 Operator = Literal["tag", "type", "redact", "mask"]
@@ -55,6 +54,8 @@ def masker_from_env() -> Masker:
         regions=_env_list("CLOAKIX_REGIONS", "gcc,eg"),
         domains=_env_list("CLOAKIX_DOMAINS", "healthcare"),
         ner=ner,
+        multilingual_ner=os.environ.get("CLOAKIX_MULTILINGUAL_NER", "").lower()
+        in ("1", "true", "yes"),
         operator=os.environ.get("CLOAKIX_OPERATOR", "tag"),
     )
 
@@ -96,7 +97,16 @@ def create_app(masker: Masker | None = None) -> FastAPI:
 
     KnownValue = Annotated[str, Field(min_length=1, max_length=200)]
 
-    class KnownMixin(BaseModel):
+    class RoutedRequest(BaseModel):
+        language_hint: str | None = Field(default=None, max_length=12)
+
+        @field_validator("language_hint")
+        @classmethod
+        def _enabled_hint(cls, value: str | None) -> str | None:
+            service: Masker = app.state.masker
+            return service.resolve_language_hint(value)
+
+    class KnownMixin(RoutedRequest):
         known: dict[str, list[KnownValue]] | None = Field(
             default=None,
             description='Values you already know, e.g. {"PERSON": ["Ahmed Ali"]}',
@@ -107,7 +117,7 @@ def create_app(masker: Masker | None = None) -> FastAPI:
         def _limit_known(cls, value: dict[str, list[str]] | None) -> dict[str, list[str]] | None:
             if value is None:
                 return value
-            unknown = sorted({k.upper() for k in value} - set(ENTITIES))
+            unknown = sorted({k.upper() for k in value} - set(app.state.masker.entity_catalog))
             if unknown:
                 raise ValueError(f"unknown identifier types: {', '.join(unknown)}")
             if sum(len(v) for v in value.values()) > max_known:
@@ -121,7 +131,7 @@ def create_app(masker: Masker | None = None) -> FastAPI:
     class AnalyzeRequest(KnownMixin):
         text: str = Field(max_length=max_len)
 
-    class BatchRequest(BaseModel):
+    class BatchRequest(RoutedRequest):
         texts: list[Annotated[str, Field(max_length=max_len)]] = Field(max_length=max_batch)
         operator: Operator | None = None
 
@@ -143,7 +153,7 @@ def create_app(masker: Masker | None = None) -> FastAPI:
     app = FastAPI(
         title="Cloakix API",
         version=__version__,
-        description="Detect and mask personal identifiers in Arabic and English text.",
+        description="Mask personal identifiers in multilingual text.",
         lifespan=lifespan,
     )
 
@@ -180,22 +190,24 @@ def create_app(masker: Masker | None = None) -> FastAPI:
             EntityInfoOut(
                 name=e.name, description=e.description, masked_by_default=e.masked_by_default
             )
-            for e in ENTITIES.values()
+            for e in app.state.masker.entity_catalog.values()
         ]
 
     @app.post("/v1/mask", response_model=MaskResponse, dependencies=secured, tags=["mask"])
     def mask(body: MaskRequest, m: Annotated[Masker, Depends(get_masker)]) -> MaskResponse:
-        result = m.mask(body.text, known=body.known, operator=body.operator)
+        result = m.mask(
+            body.text, known=body.known, operator=body.operator, language_hint=body.language_hint
+        )
         return MaskResponse.model_validate(result.to_dict())
 
     @app.post("/v1/mask/batch", response_model=BatchResponse, dependencies=secured, tags=["mask"])
     def mask_batch(body: BatchRequest, m: Annotated[Masker, Depends(get_masker)]) -> BatchResponse:
-        results = m.mask_batch(body.texts, operator=body.operator)
+        results = m.mask_batch(body.texts, operator=body.operator, language_hint=body.language_hint)
         return BatchResponse(results=[MaskResponse.model_validate(r.to_dict()) for r in results])
 
     @app.post("/v1/analyze", response_model=AnalyzeResponse, dependencies=secured, tags=["mask"])
     def analyze(body: AnalyzeRequest, m: Annotated[Masker, Depends(get_masker)]) -> AnalyzeResponse:
-        found = m.analyze(body.text, known=body.known)
+        found = m.analyze(body.text, known=body.known, language_hint=body.language_hint)
         return AnalyzeResponse(entities=[EntityOut(**e.to_dict()) for e in found])
 
     return app

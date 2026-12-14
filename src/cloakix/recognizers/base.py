@@ -50,8 +50,8 @@ class ContextMatcher:
             parts = []
             for word in sorted({fold(w) for w in words if w.strip()}, key=len, reverse=True):
                 escaped = re.escape(word).replace(r"\ ", r"\s*")
-                if word.isascii():
-                    parts.append(rf"(?<![a-z0-9]){escaped}(?![a-z])")
+                if word.isascii() or re.search(r"[a-zà-öø-ɏ]", word):
+                    parts.append(rf"(?<![a-zà-öø-ɏ0-9]){escaped}(?![a-zà-öø-ɏ])")
                 else:
                     parts.append(escaped)
             if parts:
@@ -73,7 +73,7 @@ class ContextMatcher:
 class AnalysisInput:
     """Everything a recognizer may need, computed once per call.
 
-    ``segments`` lists ``(start, end, language)`` runs of Arabic or Latin script,
+    ``segments`` lists ``(start, end, language)`` runs including undetermined text,
     so language-specific models only see text in their own language.
     """
 

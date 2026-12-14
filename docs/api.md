@@ -12,6 +12,11 @@ Interactive docs are served at `http://localhost:8000/docs`.
 
 ## Endpoints
 
+All three POST routes accept the optional `language_hint` field. It must match an
+enabled language and applies to every text in a batch. See the
+[multilingual pilot](multilingual.md) for configuration and examples.
+An injected masker also exposes its [registered entity types](custom-packs.md).
+
 | Method | Path | Body | Returns |
 |---|---|---|---|
 | `POST` | `/v1/mask` | `{"text", "operator"?, "known"?}` | `masked_text` + `entities` |
@@ -54,6 +59,7 @@ or logged, and validation errors (HTTP 422) report only the field and the reason
 | `CLOAKIX_REGIONS` | `gcc,eg` | Regions |
 | `CLOAKIX_DOMAINS` | `healthcare` | Domains |
 | `CLOAKIX_NER` | `auto` | `auto`, `true` or `false` |
+| `CLOAKIX_MULTILINGUAL_NER` | `false` | Set to `true` for the experimental shared model with compatible languages and NER enabled. |
 | `CLOAKIX_OPERATOR` | `tag` | Default operator |
 | `CLOAKIX_API_KEY` | *(none)* | If set, required in the `X-API-Key` header |
 | `CLOAKIX_MAX_TEXT_LENGTH` | `20000` | Maximum characters per text |

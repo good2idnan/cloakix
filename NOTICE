@@ -23,6 +23,16 @@ the licenses/ folder.
 
 Their licenses apply to those models.
 
+Optional multilingual model, downloaded separately on explicit request
+--------------------------------------------------------------------
+* Davlan/distilbert-base-multilingual-cased-ner-hrl
+  Hugging Face user "Davlan". The model card declares AFL-3.0.
+  https://huggingface.co/Davlan/distilbert-base-multilingual-cased-ner-hrl
+  Revision d421f57d5b1d36b375408588669e9340f9b11a89
+  https://spdx.org/licenses/AFL-3.0.html
+
+The default container downloads only the Arabic and English checkpoints.
+
 Bundled data
 ------------
 * src/cloakix/data/en_words.txt: lowercase English words from the WordPiece vocabulary of

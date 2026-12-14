@@ -14,7 +14,7 @@ from cloakix.normalize import fold
 from cloakix.normalize import fold_keep_maqsura as _fold_keep_maqsura
 from cloakix.recognizers.base import AnalysisInput, Detection, Recognizer
 
-_AR_LETTERS = "ء-ي"
+_AR_LETTERS = "ء-يٮ-ۓەۺ-ۼ"
 _AR_WORD = re.compile(f"[{_AR_LETTERS}]+")
 _SPACES = re.compile(r"[ \t]+")
 
@@ -206,11 +206,14 @@ class ArabicTitleNameRecognizer(Recognizer):
         return out
 
 
-_EN_NAME_WORD = r"[A-Z][a-zA-Z'\-]+"
+_LATIN = r"A-Za-zÀ-ÖØ-öø-ɏḀ-ỿ"
+_EN_NAME_WORD = rf"[A-ZÀ-ÖØ-Þ][{_LATIN}\u0300-\u036f'’\-]+"
 _EN_CONNECTOR = r"(?:bin|bint|ibn|al|el|abu|abd|abdul|van|von|de|da)"
 EN_NAME_CONNECTORS = frozenset(["bin", "bint", "ibn", "al", "el", "abu", "abd", "abdul"])
 # A name token in any case, including Arabizi spellings with digits: "ahmed", "5aled", "3li".
-_EN_TOKEN = re.compile(r"(?=[A-Za-z0-9'\-]*[A-Za-z])[A-Za-z0-9][A-Za-z0-9'\-]*")
+_EN_TOKEN = re.compile(
+    rf"(?=[{_LATIN}0-9'’\-]*[{_LATIN}])[{_LATIN}0-9][{_LATIN}0-9\u0300-\u036f'’\-]*"
+)
 
 
 def _en_word_in(token: str, words: frozenset[str]) -> bool:
@@ -223,7 +226,7 @@ def _title_regex(titles: Iterable[str]) -> re.Pattern[str] | None:
     alts = "|".join(
         re.escape(t).replace(r"\ ", r"\s+") for t in sorted(set(titles), key=len, reverse=True)
     )
-    return re.compile(rf"(?<![A-Za-z])(?i:{alts})\.?:?[ \t]+") if alts else None
+    return re.compile(rf"(?<![{_LATIN}])(?i:{alts})\.?:?[ \t]+") if alts else None
 
 
 class EnglishTitleNameRecognizer(Recognizer):
@@ -324,7 +327,15 @@ class EnglishTitleNameRecognizer(Recognizer):
                 if span:
                     out.append(Detection("PERSON", *span, score, self.name))
         if self._lowercase_re is not None:
+            # Lowercase English title rules can interpret Roman Urdu adjectives
+            # as a person, e.g. "doctor bohat achay hain".
+            runs = iter(data.segments)
+            run = next(runs, None)
             for m in self._lowercase_re.finditer(data.text):
+                while run is not None and run[1] <= m.end():
+                    run = next(runs, None)
+                if run and run[0] <= m.end() and run[2] in {"ur-Latn", "fr", "de", "es"}:
+                    continue
                 span = self._any_case_name_after(data.text, m.end())
                 if span:
                     out.append(Detection("PERSON", *span, self.lowercase_score, self.name))

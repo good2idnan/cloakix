@@ -15,7 +15,7 @@ text
  │                    d. NER models           names and places anywhere (optional)
  │                    e. Known values         values you pass in (patient name, MRN)
  │
- ├─ 3. Merge          resolve overlaps: highest score → type priority → longer span
+ ├─ 3. Merge          cover overlapping identifiers with a single replacement
  │
  └─ 4. Replace        <PERSON_1>, <PHONE_1> … (or type / redact / mask / hash)
 ```
@@ -76,18 +76,26 @@ Examples:
     pack lists common words that are never names; a model detection made only of them is
     dropped, and they are trimmed from both ends of a person span (`علي ممتاز` → `علي`).
 
-Mixed text is split into Arabic and Latin-script runs, and each model only sees its own
-language.
+The [router](multilingual.md) splits adjacent scripts and uses phrases and spelling
+to distinguish languages that share a script. Arabic and English have dedicated
+models. An opt-in multilingual model handles six additional language packs.
+Rules see the full normalized text.
+
+Each process reuses live pipelines for a given model, revision and device. Startup
+and inference use separate locks. A batch groups up to four documents and each
+model call handles at most four runs at once. The tokenizer uses overlapping
+windows with a 32-token stride overlap. Long runs also have an outer limit of
+4,096 characters with overlap. Detected offsets are projected back to the input
+before merging, including when several normalized letters came from one code point.
 
 ## 4. Merging
 
-Different recognizers may find overlapping spans (for example, the long-number safety net
-and the MRN recognizer both match `778812`). Cloakix:
-
-1. joins pieces of the same type that touch, or are separated only by a space
-   (`خالد` + `الحربي` → one name);
-2. keeps the best detection where spans overlap: higher score, then the type priority in
-   `merge.py`, then the longer span.
+Different recognizers can match the same text. Cloakix joins touching pieces of the
+same type. It also joins nearby parts of a name, location, organization or address.
+When different types overlap, the replacement covers their combined span. A detector
+that recognizes the entire span supplies its type, so an email containing a known
+first name still receives an email tag. Ties go to the higher score, then type priority,
+then the longer detection. These same tie breakers select the type for partial overlaps.
 
 ## 5. Replacing
 

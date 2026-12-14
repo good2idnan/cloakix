@@ -1,0 +1,42 @@
+{"language":"ar","region":"sa","family":"request","sample":"يرجى تحويل طلبي إلى الدكتور [PERSON:عمر القحطاني] غدا"}
+{"language":"ar","region":"eg","family":"egypt-friend","sample":"رحت مع [PERSON:مريم حسن] إلى [LOCATION:الإسكندرية]"}
+{"language":"ar","region":"sa","family":"prefixed","sample":"راجعت المستشفى ب[LOCATION:الرياض] ورقم ملفي [MRN:694251]"}
+{"language":"ar","region":"sa","family":"harakat","sample":"اسم المريض [PERSON:مُحَمَّـــد سالم]، شكرا"}
+{"language":"ar","region":"sa","family":"dial-back","sample":"ممكن تتصلوا بي على [PHONE:٠٥٠ ٢٣٤ ٥٦٧٨]؟"}
+{"language":"ar","region":"sa","family":"neutral","sample":"الطبيب المناوب شرح كل شيء"}
+{"language":"ar","region":"eg","family":"payment","sample":"الحساب كان ٣٢ جنيه بس"}
+{"language":"en","region":"ae","family":"travel","sample":"[PERSON:Lina Walsh] arrived in [LOCATION:Dubai]."}
+{"language":"en","region":"sa","family":"card","sample":"Card [CREDIT_CARD:4111 1111 1111 1111] was declined."}
+{"language":"en","region":"gb","family":"mailbox","sample":"My new address is [EMAIL:updates-21@example.net]."}
+{"language":"en","region":"ae","family":"landline","sample":"The receptionist is on [PHONE:+971 4 555 0182]."}
+{"language":"en","region":"sa","family":"named-file","sample":"Hospital no [MRN:Z-76015] needs updating."}
+{"language":"en","region":"sa","family":"minutes","sample":"I waited 15 minutes in the ER."}
+{"language":"en","region":"sa","family":"negative-title","sample":"The doctor recommended rest."}
+{"language":"en","region":"sa","family":"month-first","sample":"Booked for [DATE:April 16, 2025]."}
+{"language":"en","region":"sa","family":"combining","sample":"Thank you Dr. [PERSON:Amélie Dubois] for explaining."}
+{"language":"ur","region":"pk","family":"family","sample":"مریض کا نام [PERSON:عمران شاہ] ہے۔"}
+{"language":"ur","region":"pk","family":"consult","sample":"میں نے ڈاکٹر [PERSON:ماہ نور] سے بات کی۔"}
+{"language":"ur","region":"pk","family":"travel-ur","sample":"ہم [LOCATION:لاہور] سے آئے ہیں۔"}
+{"language":"ur","region":"pk","family":"hospital-record","sample":"ہسپتال کا رجسٹریشن نمبر [MRN:61234] ہے۔"}
+{"language":"ur","region":"pk","family":"overseas","sample":"قومی شناختی کارڈ [NATIONAL_ID:42101-8765432-3] درج ہے۔"}
+{"language":"ur","region":"pk","family":"dial-ur","sample":"اس نمبر پر فون کریں [PHONE:۰۳۳۳۱۲۳۰۰۹۹]۔"}
+{"language":"ur","region":"pk","family":"policy","sample":"انشورنس نمبر [INSURANCE_NUMBER:MA-86420] چیک کریں۔"}
+{"language":"ur","region":"pk","family":"no-name","sample":"ڈاکٹر آج نہیں آئے۔"}
+{"language":"ur","region":"pk","family":"queue","sample":"انتظار میں پندرہ منٹ لگے۔"}
+{"language":"ur-Latn","region":"pk","family":"latin-intro","sample":"Mera nam [PERSON:Areeba Mir] hai, shukriya."}
+{"language":"ur-Latn","region":"pk","family":"latin-return","sample":"Mujhe [PHONE:+92 345 555 0198] par call karein."}
+{"language":"ur-Latn","region":"pk","family":"latin-negative","sample":"Doctor bahut ache hain."}
+{"language":"ur-en","region":"pk","family":"pickup","sample":"[PERSON:حسن رضا] will collect the report from [LOCATION:Islamabad]."}
+{"language":"ur-en","region":"pk","family":"nicop","sample":"میرا NICOP [NATIONAL_ID:6110123456784] ہے۔ Please confirm."}
+{"language":"ar-ur","region":"sa","family":"thanks","sample":"الدكتور [PERSON:وليد] ممتاز۔ میرا فون [PHONE:055 876 5432] ہے۔"}
+{"language":"ar-en","region":"sa","family":"referral","sample":"عندي موعد مع Dr. [PERSON:Adam Frost] tomorrow."}
+{"language":"ar-en","region":"eg","family":"message","sample":"Send a message إلى [EMAIL:desk@example.net] اليوم"}
+{"language":"hi","region":"in","family":"hindi-title","sample":"डॉक्टर [PERSON:रिया सिंह] ने फोन किया।"}
+{"language":"hi","region":"in","family":"hindi-intl","sample":"कृपया [PHONE:+९१ ८७६५४ ३२१०९] पर कॉल करें।"}
+{"language":"hi","region":"in","family":"hindi-opinion","sample":"सेवा बहुत अच्छी थी।"}
+{"language":"en","region":"pk","family":"pak-travel","sample":"Passport [PASSPORT:XY7654321] is ready."}
+{"language":"en","region":"pk","family":"postal","sample":"Use postal code [ADDRESS:54000] on the envelope."}
+{"language":"en","region":"pk","family":"pak-cell-local","sample":"Please ring [PHONE:0312 000 0145] this evening."}
+{"language":"en","region":"pk","family":"short-code","sample":"The four digit code expires in 10 minutes."}
+{"language":"en","region":"sa","family":"repeated-names","sample":"Dr. [PERSON:Grace Moore] referred me to Dr. [PERSON:Grace Moore]."}
+{"language":"en","region":"sa","family":"long-record","sample":"The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. The room was clean. Contact [EMAIL:help@example.net]."}

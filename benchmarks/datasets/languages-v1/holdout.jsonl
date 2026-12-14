@@ -1,0 +1,72 @@
+{"language":"ur","sample":"مریضہ کا نام [PERSON:مریم آصف] ہے۔"}
+{"language":"ur","sample":"جناب [PERSON:وقار یوسف] سے ملیں۔"}
+{"language":"ur","sample":"آج [PERSON:صبا اقبال] ہسپتال گئیں۔"}
+{"language":"ur","sample":"[PERSON:سلیم اختر] کی رپورٹ تیار ہے۔"}
+{"language":"ur","sample":"[PERSON:سمیع اللہ]"}
+{"language":"ur","sample":"میرا فائل نمبر [MRN:۷۱۸۴۲] ہے۔"}
+{"language":"ur","sample":"بیمہ کارڈ [INSURANCE_NUMBER:UV-71652]"}
+{"language":"ur","sample":"رابطہ [PHONE:+92 311 7364821]"}
+{"language":"ur","sample":"محترمہ [PERSON:مہوش ندیم]، براہ کرم تشریف لائیں۔"}
+{"language":"ur","sample":"مریض کو آرام چاہیے۔"}
+{"language":"ur","sample":"قیمت ۲۰۰ روپے ہے۔"}
+{"language":"ur","sample":"نام لکھیں۔"}
+{"language":"ur-Latn","sample":"Us ka naam [PERSON:Imran Aziz] hai."}
+{"language":"ur-Latn","sample":"Mera naam [PERSON:ayesha iqbal] hai ji."}
+{"language":"ur-Latn","sample":"Aaj [PERSON:Nida Anwar] ghar par hain."}
+{"language":"ur-Latn","sample":"[PERSON:Usman Javed] ki report tayyar hai."}
+{"language":"ur-Latn","sample":"[PERSON:Zoya Ahmed]"}
+{"language":"ur-Latn","sample":"File number [MRN:81732] check karen."}
+{"language":"ur-Latn","sample":"Beema number [INSURANCE_NUMBER:WK-32918]"}
+{"language":"ur-Latn","sample":"Rabtay ke liye [PHONE:+92 333 8613527]"}
+{"language":"ur-Latn","sample":"Dr [PERSON:Samina Khalid] ko bula dein."}
+{"language":"ur-Latn","sample":"Doctor bohat achay hain."}
+{"language":"ur-Latn","sample":"Mujhe bukhar hai."}
+{"language":"ur-Latn","sample":"Naam likhen."}
+{"language":"hi","sample":"रोगी का नाम [PERSON:अर्जुन मेहता] है।"}
+{"language":"hi","sample":"डॉक्टर [PERSON:नेहा कपूर] से मिलें।"}
+{"language":"hi","sample":"आज [PERSON:आदित्य जोशी] आए थे।"}
+{"language":"hi","sample":"[PERSON:अनन्या चौधरी] की रिपोर्ट तैयार है।"}
+{"language":"hi","sample":"[PERSON:श्रेया नायर]"}
+{"language":"hi","sample":"मरीज़ संख्या [MRN:३९८५४]"}
+{"language":"hi","sample":"पॉलिसी नंबर [INSURANCE_NUMBER:RH-74105]"}
+{"language":"hi","sample":"संपर्क करें [PHONE:+९१ ८७६५४ ३२१०९]"}
+{"language":"hi","sample":"श्री [PERSON:मोहित सक्सेना] को बुलाएँ।"}
+{"language":"hi","sample":"रोगी को आराम चाहिए।"}
+{"language":"hi","sample":"दवा दिन में दो बार लें।"}
+{"language":"hi","sample":"नाम लिखें।"}
+{"language":"fr","sample":"Mon nom est [PERSON:Émilie Laurent]."}
+{"language":"fr","sample":"M. [PERSON:Théo Garnier] vient ce soir."}
+{"language":"fr","sample":"Hier, [PERSON:Agnès Dufour] a téléphoné."}
+{"language":"fr","sample":"Le compte rendu de [PERSON:Maël Girard] est prêt."}
+{"language":"fr","sample":"[PERSON:Chloé Dubois]"}
+{"language":"fr","sample":"Dossier médical [MRN:32718]"}
+{"language":"fr","sample":"Numéro de police [INSURANCE_NUMBER:YW-81025]"}
+{"language":"fr","sample":"Appelez le [PHONE:+33 6 71 38 52 04]."}
+{"language":"fr","sample":"Madame [PERSON:Claire D’Arcy] vous attend."}
+{"language":"fr","sample":"Le médecin arrive demain."}
+{"language":"fr","sample":"La consultation coûte 30 euros."}
+{"language":"fr","sample":"Saisissez votre nom."}
+{"language":"de","sample":"Mein Name ist [PERSON:André Schäfer]."}
+{"language":"de","sample":"Herr [PERSON:Franz Meier] ruft später an."}
+{"language":"de","sample":"Gestern kam [PERSON:Jörg Brandt] vorbei."}
+{"language":"de","sample":"Der Bericht für [PERSON:Petra Schuster] ist fertig."}
+{"language":"de","sample":"[PERSON:Maximilian Krüger]"}
+{"language":"de","sample":"Aktenzeichen [REFERENCE_NUMBER:62359]"}
+{"language":"de","sample":"Versichertennummer [INSURANCE_NUMBER:BS-18367]"}
+{"language":"de","sample":"Telefon [PHONE:+49 151 82374651]"}
+{"language":"de","sample":"Frau [PERSON:Marie von der Ley] hat Zeit."}
+{"language":"de","sample":"Der Patient wartet noch."}
+{"language":"de","sample":"Die Dosis beträgt 20 mg."}
+{"language":"de","sample":"Bitte Namen eingeben."}
+{"language":"es","sample":"Mi nombre es [PERSON:Andrés Núñez]."}
+{"language":"es","sample":"El señor [PERSON:Javier Ortega] vuelve mañana."}
+{"language":"es","sample":"Ayer llegó [PERSON:Inés Domínguez]."}
+{"language":"es","sample":"El informe de [PERSON:María León] está listo."}
+{"language":"es","sample":"[PERSON:Diego Álvarez Soto]"}
+{"language":"es","sample":"Expediente médico [MRN:26481]"}
+{"language":"es","sample":"Número de seguro [INSURANCE_NUMBER:WS-36290]"}
+{"language":"es","sample":"Llame al [PHONE:+34 612 48 57 19]."}
+{"language":"es","sample":"Sra. [PERSON:Isabel del Río] tiene cita."}
+{"language":"es","sample":"El paciente se siente mejor."}
+{"language":"es","sample":"Cuesta 25 euros."}
+{"language":"es","sample":"Escriba su nombre."}

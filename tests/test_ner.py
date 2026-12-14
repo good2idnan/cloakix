@@ -48,6 +48,22 @@ def test_english_name_and_city(ner_masker: Masker) -> None:
     assert result.text == "I came with <PERSON_1> from <LOCATION_1>."
 
 
+def test_model_windows_and_document_order(ner_masker: Masker) -> None:
+    texts = [
+        "the " * 506 + "I came with John Smith from Dubai.",
+        "the " * 620 + "I came with Mary Jones from Dubai.",
+        "اسمي محمد العلي",
+        "",
+    ]
+    results = ner_masker.mask_batch(texts)
+    assert [r.text for r in results] == [ner_masker.mask(t).text for t in texts]
+    for text, result, name in zip(
+        texts[:2], results[:2], ["John Smith", "Mary Jones"], strict=True
+    ):
+        assert name in [text[e.start : e.end] for e in result.entities if e.type == "PERSON"]
+        assert name not in result.text
+
+
 def test_loading_does_not_download_unpinned_weights(monkeypatch: pytest.MonkeyPatch) -> None:
     """transformers would otherwise fetch a converted copy from an unmerged Hub pull request."""
     pytest.importorskip("transformers")

@@ -1,0 +1,10 @@
+{
+  "created": "2026-12-14",
+  "origin": "Original synthetic examples written for Cloakix. No real records or generation seed.",
+  "license": "Apache-2.0",
+  "review": "Pilot labels pending independent fluent review",
+  "sha256_utf8_lf": {
+    "dev": "0e5d8c52f4c2f4420c476209e97f5de6df9fe9a9f4fa70748bc8390f8d3591d4",
+    "holdout": "af7125c32ea8db04306fc72e07d7702cc27ab7122994027bd41509f55f0f2487"
+  }
+}

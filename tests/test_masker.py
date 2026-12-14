@@ -75,6 +75,34 @@ def test_known_name_with_attached_prefix(masker: Masker) -> None:
     assert result.text == "جاء و<PERSON_1> معه"
 
 
+@pytest.mark.parametrize(
+    ("value", "entity_type"),
+    [
+        ("mira.lane@example.org", "EMAIL"),
+        ("https://example.org/contact/mira.lane@example.org", "URL"),
+    ],
+)
+def test_known_name_inside_contact_value(masker: Masker, value: str, entity_type: str) -> None:
+    text = f"Contact {value} please."
+    result = masker.mask(text, known={"PERSON": ["Mira"]})
+    assert result.text == f"Contact <{entity_type}_1> please."
+    (entity,) = result.entities
+    assert text[entity.start : entity.end] == value
+
+
+def test_partially_overlapping_known_values(masker: Masker) -> None:
+    text = "Visit North Park View today"
+    result = masker.mask(text, known={"LOCATION": ["North Park"], "ORGANIZATION": ["Park View"]})
+    assert result.text == "Visit <LOCATION_1> today"
+    (entity,) = result.entities
+    assert text[entity.start : entity.end] == "North Park View"
+
+
+def test_keep_accepts_one_shot_iterators() -> None:
+    masker = Masker(ner=False, keep=iter(["date"]))
+    assert masker.mask("Sent on 5 March 2026.").text == "Sent on 5 March 2026."
+
+
 def test_entities_selection() -> None:
     m = Masker(ner=False, entities=["PHONE"])
     assert m.mask("call 0551234567, mail a@b.com").text == "call <PHONE_1>, mail a@b.com"

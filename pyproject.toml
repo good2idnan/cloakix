@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "cloakix"
 version = "0.1.7"
-description = "Detect and mask personal identifiers (PII/PHI) in Arabic and English text."
+description = "Detect and mask personal identifiers (PII/PHI) in multilingual text."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
@@ -64,7 +64,7 @@ packages = ["src/cloakix"]
 include = ["src/cloakix", "tests", "licenses", "README.md", "LICENSE", "NOTICE", "CHANGELOG.md"]
 
 [tool.pytest.ini_options]
-testpaths = ["tests"]
+testpaths = ["tests", "benchmarks"]
 addopts = "-m 'not ner'"
 markers = [
   "ner: downloads and runs the NER models (run with: pytest -m ner)",

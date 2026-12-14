@@ -1,0 +1,204 @@
+diff --git a/src/cloakix/masker.py b/src/cloakix/masker.py
+index f7ac5a8..f1361e6 100644
+--- a/src/cloakix/masker.py
++++ b/src/cloakix/masker.py
+@@ -86,10 +86,11 @@ class Masker:
+         self.domains: list[DomainPack] = [DOMAINS[c] for c in _pick(DOMAINS, domains, "domain")]
+
+         wanted = {e.upper() for e in entities} if entities is not None else set(DEFAULT_MASKED)
+-        unknown = (wanted | {k.upper() for k in keep}) - set(ENTITIES)
++        kept = {k.upper() for k in keep}
++        unknown = (wanted | kept) - set(ENTITIES)
+         if unknown:
+             raise ValueError(f"Unknown entity types: {', '.join(sorted(unknown))}")
+-        self.entities: frozenset[str] = frozenset(wanted - {k.upper() for k in keep})
++        self.entities: frozenset[str] = frozenset(wanted - kept)
+
+         key = hash_key if hash_key is not None else os.environ.get("CLOAKIX_HASH_KEY")
+         self._hash_key = key.encode() if isinstance(key, str) else key
+diff --git a/src/cloakix/merge.py b/src/cloakix/merge.py
+index 2b7a187..7db5007 100644
+--- a/src/cloakix/merge.py
++++ b/src/cloakix/merge.py
+@@ -2,7 +2,6 @@
+
+ from __future__ import annotations
+
+-import bisect
+ from collections.abc import Iterable
+
+ from cloakix.recognizers.base import Detection
+@@ -62,23 +61,37 @@ def _merge_same_type(detections: list[Detection], text: str) -> list[Detection]:
+     return merged
+
+
+-def resolve(detections: Iterable[Detection], text: str) -> list[Detection]:
+-    """Merge same-type pieces, then keep the best detection wherever spans overlap.
++def _cover(group: list[Detection], end: int) -> Detection:
++    if len(group) == 1:
++        return group[0]
++    start = group[0].start
++    # Prefer a detector that recognized the whole identifier, e.g. an email containing
++    # a known first name. Keep the usual score and type precedence for identical spans.
++    best = min(
++        group,
++        key=lambda d: (
++            (d.start, d.end) != (start, end),
++            -d.score,
++            _rank(d.type),
++            -(d.end - d.start),
++            d.start,
++        ),
++    )
++    return Detection(best.type, start, end, best.score, best.recognizer)
++
+
+-    "Best" means highest score, then type priority (``PRIORITY``), then longer span.
+-    """
+-    candidates = _merge_same_type(list(detections), text)
+-    candidates.sort(key=lambda d: (-d.score, _rank(d.type), -(d.end - d.start), d.start))
+-    # Chosen spans never overlap and are kept sorted by start, so a new span can only
+-    # collide with its two neighbours: O(n log n) instead of comparing with every span.
+-    starts: list[int] = []
+-    chosen: list[Detection] = []
++def resolve(detections: Iterable[Detection], text: str) -> list[Detection]:
++    """Cover every detected character and return non-overlapping spans in reading order."""
++    candidates = sorted(_merge_same_type(list(detections), text), key=lambda d: d.start)
++    resolved: list[Detection] = []
++    group: list[Detection] = []
++    end = 0
+     for d in candidates:
+-        i = bisect.bisect_left(starts, d.start)
+-        if i > 0 and chosen[i - 1].end > d.start:
+-            continue
+-        if i < len(chosen) and chosen[i].start < d.end:
+-            continue
+-        starts.insert(i, d.start)
+-        chosen.insert(i, d)
+-    return chosen
++        if group and d.start >= end:
++            resolved.append(_cover(group, end))
++            group = []
++        group.append(d)
++        end = max(end, d.end)
++    if group:
++        resolved.append(_cover(group, end))
++    return resolved
+diff --git a/src/cloakix/recognizers/known.py b/src/cloakix/recognizers/known.py
+index 4a3f684..beee56f 100644
+--- a/src/cloakix/recognizers/known.py
++++ b/src/cloakix/recognizers/known.py
+@@ -14,25 +14,19 @@ from cloakix.recognizers.base import AnalysisInput, Detection, Recognizer
+ from cloakix.recognizers.names import AR_NAME_CONNECTORS
+
+ _WORD_CHARS = r"0-9A-Za-zء-ي"
++# An Arabic value can follow one attached prefix, as in "ومحمد".
++_START = rf"(?:(?<![{_WORD_CHARS}])|(?<=(?<![{_WORD_CHARS}])[وفبكل])(?=[ء-ي]))"
++_END = rf"(?![{_WORD_CHARS}])"
+ _EN_CONNECTORS = frozenset(["bin", "bint", "ibn", "al", "el", "abu", "abd", "abdul"])
+
+
+-def _value_pattern(value: str) -> str | None:
+-    folded = fold(normalize(value).text).strip()
+-    if not folded:
+-        return None
++def _value_pattern(folded: str) -> str:
+     digits = [c for c in folded if c.isdigit()]
+     if len(digits) >= 4 and len(digits) >= 0.6 * len(re.sub(r"\W", "", folded)):
+         # Mostly numeric: allow any separators between characters ("055 123-4567").
+         chars = [c for c in folded if c.isalnum()]
+-        body = r"[\s\-./]?".join(re.escape(c) for c in chars)
+-    else:
+-        body = r"\s+".join(re.escape(part) for part in folded.split())
+-    start = rf"(?<![{_WORD_CHARS}])"
+-    if "ء" <= folded[0] <= "ي":
+-        # Also match after an attached Arabic prefix: "ومحمد", "لمحمد" (prefix stays unmasked).
+-        start = rf"(?:{start}|(?<=(?<![{_WORD_CHARS}])[وفبكل]))"
+-    return rf"{start}{body}(?![{_WORD_CHARS}])"
++        return r"[\s\-./]?".join(re.escape(c) for c in chars)
++    return r"\s+".join(re.escape(part) for part in folded.split())
+
+
+ class KnownValuesRecognizer(Recognizer):
+@@ -45,23 +39,24 @@ class KnownValuesRecognizer(Recognizer):
+         for entity_type, items in values.items():
+             candidates: set[str] = set()
+             for value in items:
+-                candidates.add(value)
++                folded = fold(normalize(value).text).strip()
++                if not folded:
++                    continue
++                candidates.add(folded)
+                 if split_names and entity_type.upper() == "PERSON":
+-                    for part in fold(normalize(value).text).split():
++                    for part in folded.split():
+                         if (
+                             len(part) >= 3
+                             and part not in AR_NAME_CONNECTORS
+                             and part not in _EN_CONNECTORS
+                         ):
+                             candidates.add(part)
+-            patterns = [
+-                p
+-                for c in sorted(candidates, key=len, reverse=True)
+-                if (p := _value_pattern(c)) is not None
+-            ]
+-            if patterns:
+-                combined = "|".join(f"(?:{p})" for p in patterns)
+-                self._patterns.append((entity_type.upper(), re.compile(combined)))
++            if candidates:
++                ordered = sorted(candidates, key=len, reverse=True)
++                alternatives = "|".join(_value_pattern(value) for value in ordered)
++                self._patterns.append(
++                    (entity_type.upper(), re.compile(rf"{_START}(?:{alternatives}){_END}"))
++                )
+
+     def analyze(self, data: AnalysisInput) -> list[Detection]:
+         out = []
+diff --git a/src/cloakix/recognizers/phone.py b/src/cloakix/recognizers/phone.py
+index c13885c..8ee245e 100644
+--- a/src/cloakix/recognizers/phone.py
++++ b/src/cloakix/recognizers/phone.py
+@@ -36,6 +36,7 @@ class PhoneRule:
+ # A run of digits with optional separators: "+966 55 123 4567", "(055) 123-4567", "0551234567".
+ _CANDIDATE = re.compile(r"(?<![0-9A-Za-z])(?:\+|\()?[0-9][0-9 \-.()]*[0-9](?![0-9A-Za-z])")
+ _GROUP = re.compile(r"\+?[0-9]+")
++_SEPARATORS = str.maketrans("", "", " +-.()")
+ _YEAR = r"(?:19|20|13|14)[0-9]{2}"
+ _DATE_SHAPE = re.compile(
+     r"[0-9]{1,2}[\-.][0-9]{1,2}[\-.][0-9]{2,4}|[0-9]{4}[\-.][0-9]{1,2}[\-.][0-9]{1,2}"
+@@ -115,7 +116,8 @@ class PhoneRecognizer(Recognizer):
+                 (cand.start() + g.start(), cand.start() + g.end())
+                 for g in _GROUP.finditer(cand.group())
+             ]
+-            sizes = [sum(c.isdigit() for c in text[s:e]) for s, e in groups]
++            # Every group contains ASCII digits and optionally one leading plus sign.
++            sizes = [e - s - int(text[s] == "+") for s, e in groups]
+             i = 0
+             while i < len(groups):
+                 # Windows of groups starting at group i, up to MAX_DIGITS digits, so even a
+@@ -127,11 +129,12 @@ class PhoneRecognizer(Recognizer):
+                 hit = None
+                 # Longest valid number starting at group i wins.
+                 for j in range(last, i - 1, -1):
++                    if total < 7:
++                        break
++                    total -= sizes[j]
+                     start, end = groups[i][0], groups[j][1]
+                     raw = text[start:end]
+-                    digits = "".join(c for c in raw if c.isascii() and c.isdigit())
+-                    if len(digits) < 7 or _DATE_SHAPE.fullmatch(raw):
+-                        continue
++                    digits = raw.translate(_SEPARATORS)
+                     international = raw.startswith("+") or digits.startswith("00")
+                     if digits.startswith("00"):
+                         digits = digits[2:]
+@@ -139,7 +142,7 @@ class PhoneRecognizer(Recognizer):
+                     if key not in cache:
+                         cache[key] = self._classify(*key)
+                     result = cache[key]
+-                    if result is not None:
++                    if result is not None and not _DATE_SHAPE.fullmatch(raw):
+                         hit = (start, end, result, j)
+                         break
+                 if hit is None:

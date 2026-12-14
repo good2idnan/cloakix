@@ -36,9 +36,10 @@ def _cmd_mask(args: argparse.Namespace) -> int:
         regions=_split(args.regions),
         domains=_split(args.domains),
         ner=False if args.no_ner else None,
+        multilingual_ner=args.multilingual_ner,
         operator=args.operator,
     )
-    result = masker.mask(text)
+    result = masker.mask(text, language_hint=args.language_hint)
     if args.json:
         print(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
     else:
@@ -57,15 +58,15 @@ def _cmd_serve(args: argparse.Namespace) -> int:
 
 
 def _cmd_download(args: argparse.Namespace) -> int:
-    from cloakix.languages import LANGUAGES
-    from cloakix.ner.transformers_ner import TransformersNerRecognizer
+    from cloakix.masker import Masker
 
-    for code in _split(args.languages):
-        spec = LANGUAGES[code].ner_model
-        if spec is None:
-            continue
-        print(f"Downloading {spec.model_id} (~{spec.size_mb} MB) ...")
-        TransformersNerRecognizer(spec).load()
+    masker = Masker(
+        languages=_split(args.languages), ner=True, multilingual_ner=args.multilingual_ner
+    )
+    if not masker.ner_enabled:
+        print("Rules only. Use --multilingual-ner to cache the shared model.")
+        return 0
+    masker.load()
     print("Models are cached. Set HF_HUB_OFFLINE=1 to run without internet.")
     return 0
 
@@ -79,7 +80,7 @@ def _cmd_entities(_: argparse.Namespace) -> int:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="cloakix", description="Detect and mask personal identifiers in Arabic and English."
+        prog="cloakix", description="Detect and mask personal identifiers in multilingual text."
     )
     parser.add_argument("--version", action="version", version=f"cloakix {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -88,9 +89,14 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("text", nargs="?", help="text to mask (reads stdin when omitted)")
     p.add_argument("--languages", default="ar,en")
     p.add_argument("--regions", default="gcc,eg")
+    p.add_argument("--language-hint", help="enabled language for ambiguous script runs")
     p.add_argument("--domains", default="healthcare")
     p.add_argument("--operator", default="tag", choices=[o for o in OPERATORS if o != "hash"])
-    p.add_argument("--no-ner", action="store_true", help="rules only, no NER models")
+    models = p.add_mutually_exclusive_group()
+    models.add_argument("--no-ner", action="store_true", help="rules only, no NER models")
+    models.add_argument(
+        "--multilingual-ner", action="store_true", help="use shared multilingual NER"
+    )
     p.add_argument("--json", action="store_true", help="print masked text and entities as JSON")
     p.set_defaults(func=_cmd_mask)
 
@@ -102,6 +108,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("download-models", help="download NER models for offline use")
     p.add_argument("--languages", default="ar,en")
+    p.add_argument("--multilingual-ner", action="store_true", help="cache shared multilingual NER")
     p.set_defaults(func=_cmd_download)
 
     p = sub.add_parser("entities", help="list supported identifier types")

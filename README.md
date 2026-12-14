@@ -1,15 +1,23 @@
 <div align="center">
 
-# Cloakix
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/cloakix-dark.png">
+    <img src="docs/assets/cloakix-light.png" width="246" alt="Cloakix">
+  </picture>
+</h1>
 
-**Detect and mask personal data in Arabic and English text, before it reaches an LLM, a database, a log or a third party.**
+**Mask personal data locally before sending text to an LLM, database or log.**
 
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-3776AB.svg?logo=python&logoColor=white)](pyproject.toml)
 [![Docker](https://img.shields.io/badge/docker-ready-2496ED.svg?logo=docker&logoColor=white)](docs/api.md)
-[![Languages](https://img.shields.io/badge/languages-Arabic%20%7C%20English-4f46e5.svg)](docs/entities.md)
+[![Languages](https://img.shields.io/badge/languages-2%20default%20%2B%206%20experimental-413983.svg)](docs/multilingual.md)
 
-<img src="docs/assets/demo.gif" alt="Cloakix masking names, phone numbers, IBANs, cards, national IDs and MRNs in Arabic and English text in real time" width="860">
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/demo-still.png">
+  <img src="docs/assets/demo.gif" alt="Original and masked text in Arabic, English, Urdu, Roman Urdu, Hindi, French, German and Spanish. Cloakix replaces names, phone numbers, email addresses, medical record numbers and passport numbers with typed tags." width="896">
+</picture>
 
 [Quick start](#quick-start) · [What it detects](#what-it-detects) · [Under the hood](#under-the-hood) · [REST API](docs/api.md) · [Docs](docs/usage.md)
 
@@ -22,6 +30,11 @@ medical record numbers and more) and replaces them with safe tags such as `<PERS
 It is built for **Arabic, English and mixed text**, with validated formats for the **Gulf (GCC)
 and Egypt**.
 
+The [multilingual pilot](docs/multilingual.md) adds Urdu, Roman Urdu, Hindi, French,
+German and Spanish rules. One optional model serves all six. The independent
+[Pakistan pack](docs/urdu-pakistan.md) covers identity numbers, phones and cities.
+Use [custom packs](docs/custom-packs.md) to add application-specific recognizers.
+
 ## Why Cloakix
 
 - **Arabic-first.** Handles Arabic-Indic digits (`٠٥٥…`), hidden Unicode characters, diacritics,
@@ -30,8 +43,9 @@ and Egypt**.
   or structure rules, not just matched with a pattern.
 - **Context-aware.** Numbers with no fixed format, such as file, order or account numbers, are
   found from nearby words like `MRN`, `رقم الملف`, `order` or `حساب`.
-- **Private by design.** No external calls and no telemetry. Results never contain the original
-  values.
+- **Local processing.** Rules run offline. Optional models may download on first use.
+  Review outputs for missed values before sharing them. The partial masking operator keeps
+  some characters visible.
 - **Use it from any stack.** A Python library, a REST API, a CLI and a Docker image.
 
 ## Quick start

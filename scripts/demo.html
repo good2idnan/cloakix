@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Cloakix · Local text masking</title>
+<style>
+  * { box-sizing: border-box; }
+  :root { --paper:#f5f3ed; --ink:#292544; --mint:#bce9ca; --violet:#413983; }
+  body {
+    margin:0; width:1120px; height:480px; overflow:hidden;
+    background:linear-gradient(90deg,var(--paper) 50%,var(--ink) 50%);
+    color:var(--ink); font-family:"Segoe UI", Arial, sans-serif;
+  }
+  #thread { position:absolute; top:0; left:460px; }
+  header, footer { position:absolute; left:48px; right:48px; display:flex;
+                   align-items:center; justify-content:space-between; }
+  header { top:35px; height:46px; }
+  header img { width:173px; }
+  .local { display:flex; gap:11px; align-items:center; font-size:19px; color:var(--paper); }
+  main { position:absolute; top:130px; left:48px; right:48px; display:flex; justify-content:space-between; }
+  article { width:422px; }
+  #output { color:var(--paper); }
+  h2 { font:600 15px/20px "Segoe UI", Arial, sans-serif; text-transform:uppercase;
+       letter-spacing:2.6px; display:flex; align-items:center; gap:18px; margin:0 0 18px; }
+  h2::after { content:""; flex:1; height:1px; background:currentColor; opacity:.35; }
+  #input h2 { color:#625d75; }
+  #output h2 { color:#bbb7d3; }
+  .line { height:66px; display:flex; align-items:center; overflow:hidden; }
+  .text { white-space:pre; font:33px/1.35 Georgia,serif; letter-spacing:-.65px; width:max-content; }
+  .text[dir=rtl] { margin-left:auto; font: 41px/1.45 Dubai,"Segoe UI",sans-serif; letter-spacing:0; }
+  .text[lang=hi] { font: 33px/1.6 "Nirmala UI",sans-serif; letter-spacing:0; }
+  .text[lang=ur] { font-size:37px; }
+  .secret, .masked { position:relative; display:inline-block; }
+  .secret::after { content:""; position:absolute; height:3px; inset:auto 0 0;
+                   background:#8073bd; transform:scaleX(var(--found)); transform-origin:left; }
+  [dir=rtl] .secret::after { transform-origin:right; bottom:7px; }
+  .masked { vertical-align:middle; overflow:hidden; border-radius:3px; margin-top:-4px;
+            color:var(--ink); background:var(--mint); direction:ltr; unicode-bidi:isolate;
+            font: bold 25px/40px Consolas,monospace; padding:0 9px; letter-spacing:-.6px; }
+  .masked span { display:block; }
+  footer { bottom:32px; height:32px; }
+  .languages { display:flex; gap:16px; font-size:20px; font-weight:600; letter-spacing:-.35px; }
+  .languages span+span::before { content:"/"; font: normal 19px Georgia; color:#9389b9; margin-right:16px; }
+  .index { display:flex; align-items:center; gap:16px; font:19px Consolas,monospace; color:#b6b1d1; }
+  #number { color:var(--mint); }
+  #rail { display:flex; gap:5px; }
+  #rail i { display:block; width:38px; height:3px; background:#575371; }
+  #rail .on { background:var(--mint); }
+</style>
+<canvas id="thread" width="200" height="480" aria-hidden="true"></canvas>
+<header>
+  <img src="../docs/assets/cloakix.svg" alt="Cloakix">
+  <div class="local">
+    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#bce9ca" stroke-width="1.65">
+      <rect x="5" y="5" width="14" height="14" rx="2"/>
+      <path d="M9 1v4m6 0V1M9 19v4m6 0v-4M1 9h4m0 6H1m18-6h4m0 6h-4M9 12l2 2 4-4"/>
+    </svg>Processed locally
+  </div>
+</header>
+<main>
+  <article id="input"><h2>Original</h2><div></div></article>
+  <article id="output"><h2>Masked</h2><div></div></article>
+</main>
+<footer>
+  <div class="languages"></div>
+  <div class="index"><span id="number"></span><span id="rail"></span><span id="total"></span></div>
+</footer>
+<script>
+  const $ = s => document.querySelector(s);
+  const ctx = $("#thread").getContext("2d");
+  // A continuous fan of engraved lines crosses the boundary between paper and ink.
+  function threads(time) {
+    ctx.clearRect(0, 0, 200, 480);
+    const color = ctx.createLinearGradient(0,0,200,0);
+    color.addColorStop(0, "#aaa0cd"); color.addColorStop(.499, "#8276b4");
+    color.addColorStop(.501, "#9288ca"); color.addColorStop(1, "#bce9ca");
+    // Concentrate the movement at the line being masked. The rest of the
+    // engraving stays in register and compresses to transparent GIF pixels.
+    const center=(time-.30)*344+110;
+    const envelope=Math.sin(Math.PI*unit(time/1.55))**2;
+    ctx.lineWidth=1.1;
+    ctx.strokeStyle=color;
+    for (let i=0; i<27; i++) {
+      const p=i/26;
+      ctx.beginPath();
+      for (let y=-2; y<=482; y+=2) {
+        const t=y/480;
+        const wave=.35*envelope*Math.max(0, 1-((y-center)/120)**2)**3;
+        const x=100+63*Math.sin(6.5*t+3*p-1.62+wave*Math.sin(Math.PI*t)*1.8)
+                +18*Math.cos(10*t+2*p+wave)+10*(p-.5);
+        ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+    }
+  }
+  function showScene({languages, rows, index, total}) {
+    $(".languages").replaceChildren(...languages.map(language=>{
+      const item=document.createElement("span");
+      item.textContent=language;
+      return item;
+    }));
+    $("#number").textContent=String(index+1).padStart(2,"0");
+    $("#total").textContent=String(total).padStart(2,"0");
+    $("#rail").replaceChildren(...Array.from({length:total},(_,i)=>{
+      const segment=document.createElement("i");
+      segment.classList.toggle("on", i===index);
+      return segment;
+    }));
+    for (const id of ["input","output"]) {
+      const box=$("#"+id+" div");
+      box.replaceChildren();
+      for (const {prefix,value,suffix,token,direction,lang} of rows) {
+        const line=document.createElement("div");
+        line.className="line";
+        const text=document.createElement("div");
+        text.className="text"; text.dir=direction; text.lang=lang;
+        const mark=document.createElement("bdi");
+        mark.className=id==="input"?"secret":"masked";
+        if(id==="input") mark.textContent=value;
+        else {
+          const tag=document.createElement("span");
+          tag.textContent=token;
+          mark.append(tag);
+        }
+        text.append(prefix,mark,suffix);
+        line.append(text); box.append(line);
+        if (text.scrollWidth>box.clientWidth) throw Error("Text too wide: "+text.textContent);
+      }
+    }
+  }
+  const unit = n=>Math.min(1,Math.max(0,n));
+  const ease = n=>1-(1-unit(n))**4;
+  function drawFrame(t) {
+    const exit=unit((t-1.56)/.4);
+    const enter=ease(t/.45);
+    threads(t);
+    for (const selector of [".languages","#number","#rail"]) {
+      $(selector).style.opacity=enter*(1-exit);
+    }
+    for (const [i,line] of document.querySelectorAll(".line").entries()) {
+      const j=i%3;
+      const output=i>=3;
+      const arrival=ease((t-j*.095-(output ? .23 : 0))/.43);
+      const lift=unit((t-1.56-(2-j)*.055)/.28)**3;
+      const text=line.firstChild;
+      text.style.transform="translateY("+(68*(1-arrival-lift))+"px)";
+      text.style.opacity=unit(arrival*2)*(1-lift);
+      const mark=text.querySelector("bdi");
+      const rtl=text.dir==="rtl";
+      const scan=unit((t-.21-j*.19)/.38);
+      if (!output) {
+        mark.style.setProperty("--found",ease(scan));
+      } else {
+        const reveal=ease((t-.53-j*.21)/.40);
+        const lead=ease((t-.31-j*.21)/.39);
+        const crop=lead*125;
+        // The travelling edge uses the same 11:20 cut as the bar in the mark.
+        const cut=Math.min(22, lead*mark.offsetWidth, (1-lead)*mark.offsetWidth);
+        const edge=rtl?100-crop:crop;
+        const origin=rtl?100:0;
+        mark.style.clipPath="polygon("+origin+"% 0,"+edge+"% 0,calc("+edge+"% - "+cut+"px) 100%,"+origin+"% 100%)";
+        mark.firstChild.style.transform="translateY("+(1-reveal)*42+"px)";
+      }
+    }
+  }
+</script>
+</html>

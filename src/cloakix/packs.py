@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 
+from cloakix.entities import EntityInfo
 from cloakix.ner.spec import NerModelSpec
 from cloakix.recognizers.base import Recognizer
 from cloakix.recognizers.phone import PhoneRule
@@ -18,6 +19,16 @@ ContextTerms = Mapping[str, Sequence[str]]
 
 def _no_recognizers() -> list[Recognizer]:
     return []
+
+
+@dataclass(frozen=True)
+class RecognizerPack:
+    """Trusted extensions scoped to one Masker. Tie priorities target built-in types."""
+
+    entities: Sequence[EntityInfo] = ()
+    recognizers: Callable[[], list[Recognizer]] = _no_recognizers
+    context: ContextTerms = field(default_factory=dict)
+    priority_before: Mapping[str, str] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

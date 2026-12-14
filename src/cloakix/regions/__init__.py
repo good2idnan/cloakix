@@ -8,10 +8,10 @@ from __future__ import annotations
 from collections.abc import Iterable
 
 from cloakix.packs import RegionPack
-from cloakix.regions import ae, bh, eg, kw, om, qa, sa
+from cloakix.regions import ae, bh, eg, kw, om, pk, qa, sa
 
 REGIONS: dict[str, RegionPack] = {
-    p.code: p for p in [sa.PACK, ae.PACK, qa.PACK, kw.PACK, bh.PACK, om.PACK, eg.PACK]
+    p.code: p for p in [sa.PACK, ae.PACK, qa.PACK, kw.PACK, bh.PACK, om.PACK, eg.PACK, pk.PACK]
 }
 
 REGION_GROUPS: dict[str, list[str]] = {

@@ -11,7 +11,7 @@ pip install -e ".[ner,api]"
 | Extra | Adds |
 |---|---|
 | *(none)* | Rules, validators and operators. No third-party dependencies |
-| `ner` | Arabic and English name/place models (PyTorch + Transformers, ~870 MB of models downloaded on first use) |
+| `ner` | PyTorch and Transformers for Arabic and English (~870 MB total) and an opt-in shared model (~539 MB) |
 | `api` | REST API (FastAPI + Uvicorn) |
 
 ## Mask text
@@ -64,10 +64,12 @@ link tokens to values they already know.
 
 | Option | Default | Meaning |
 |---|---|---|
-| `languages` | `("ar", "en")` | Language packs |
-| `regions` | `("gcc", "eg")` | Countries or groups: `gcc`, `sa`, `ae`, `qa`, `kw`, `bh`, `om`, `eg` |
+| `languages` | `("ar", "en")` | Arabic, English and experimental `ur`, `ur-Latn`, `hi`, `fr`, `de`, `es` |
+| `regions` | `("gcc", "eg")` | `gcc`, `sa`, `ae`, `qa`, `kw`, `bh`, `om`, `eg` and experimental `pk` |
+| `custom_packs` | `()` | [Application-specific recognizers and types](custom-packs.md) |
 | `domains` | `("healthcare",)` | Industry packs |
-| `ner` | `None` | `None` = use models if installed, `False` = rules only, `True` = require models |
+| `ner` | `None` | `None` uses installed Arabic and English NER support. `False` selects rules only. `True` requires NER for packs that declare a model. |
+| `multilingual_ner` | `False` | Enable [one shared model](multilingual.md) for the six experimental languages. Requires the NER extra and at least one compatible language. |
 | `entities` | all but `ORGANIZATION` | Types to mask |
 | `keep` | `()` | Types to leave unmasked, e.g. `["LOCATION", "DATE"]` |
 | `operator` / `operators` | `"tag"` / `{}` | Replacement style (see above) |
@@ -77,10 +79,14 @@ link tokens to values they already know.
 
 ## Command line
 
+Use `language_hint` on `mask`, `mask_batch` or `analyze` for ambiguous language runs.
+The [routing guide](urdu-pakistan.md) describes the limits of this heuristic.
+
 ```bash
 cloakix mask "Dr. Sara called from +971 50 123 4567"
 cloakix mask --json < comment.txt
 cloakix mask --no-ner --operator redact "..."
+cloakix mask --no-ner --languages en,ur --regions pk --language-hint ur "میرا نام علی ہے۔"
 cloakix entities
 cloakix download-models
 cloakix serve --port 8000
@@ -92,10 +98,13 @@ cloakix serve --port 8000
 |---|---|---|---|
 | Arabic | [CAMeL-Lab/bert-base-arabic-camelbert-mix-ner](https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-mix-ner) | Apache-2.0 | ~436 MB |
 | English | [dslim/bert-base-NER](https://huggingface.co/dslim/bert-base-NER) | MIT | ~433 MB |
+| Experimental packs | [Davlan multilingual DistilBERT](https://huggingface.co/Davlan/distilbert-base-multilingual-cased-ner-hrl) | AFL-3.0 per model card | ~539 MB |
 
 - Models are pinned to an exact commit, downloaded on first use and cached in
   `~/.cache/huggingface`.
 - For servers without internet, run `cloakix download-models` once (or use the Docker image),
-  then set `HF_HUB_OFFLINE=1`.
+  then set `HF_HUB_OFFLINE=1` **before starting Python**. Call
+  `Masker(ner=True).load()` before accepting requests. Missing required artifacts
+  raise a startup error. Use `ner=False` for a rules-only deployment.
 - Without models, names are found only after titles and introductions (`الدكتور`, `Dr.`,
   `اسمي` …).

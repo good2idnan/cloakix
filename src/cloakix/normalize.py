@@ -13,6 +13,7 @@ _DIGITS: dict[int, str] = {}
 for _i in range(10):
     _DIGITS[0x0660 + _i] = str(_i)
     _DIGITS[0x06F0 + _i] = str(_i)
+    _DIGITS[0x0966 + _i] = str(_i)  # Devanagari
     _DIGITS[0xFF10 + _i] = str(_i)
 
 # Invisible characters that can hide inside identifiers.
@@ -67,7 +68,10 @@ class NormalizedText:
         if not self.index_map or start >= end:
             return start, end
         orig_start, orig_end = self.index_map[start], self.index_map[end - 1] + 1
-        while orig_end < len(self.original) and _is_removed(self.original[orig_end]):
+        while orig_end < len(self.original) and (
+            _is_removed(self.original[orig_end])
+            or unicodedata.category(self.original[orig_end]).startswith("M")
+        ):
             orig_end += 1
         return orig_start, orig_end
 
@@ -75,7 +79,7 @@ class NormalizedText:
 def normalize(text: str) -> NormalizedText:
     """Return a detection-friendly view of ``text``.
 
-    - Arabic-Indic, Persian and fullwidth digits become ASCII digits.
+    - Arabic-Indic, Persian, Devanagari and fullwidth digits become ASCII digits.
     - Zero-width, bidi-control characters, tatweel and Arabic diacritics are removed.
     - Other non-ASCII characters get NFKC compatibility normalization
       (e.g. Arabic presentation forms become regular letters).
