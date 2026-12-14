@@ -11,6 +11,9 @@ dist/
 venv/
 .env
 
+# Local motion proofs. The approved media lives in docs/assets.
+/motion-preview/
+
 # Tooling
 .pytest_cache/
 .mypy_cache/

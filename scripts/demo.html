@@ -1,166 +1,309 @@
 <!doctype html>
-<html lang="en">
-<meta charset="utf-8">
-<title>Cloakix · Local text masking</title>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloakix · Multilingual masking demo</title>
 <style>
-  * { box-sizing: border-box; }
-  :root { --paper:#f5f3ed; --ink:#292544; --mint:#bce9ca; --violet:#413983; }
-  body {
-    margin:0; width:1120px; height:480px; overflow:hidden;
-    background:linear-gradient(90deg,var(--paper) 50%,var(--ink) 50%);
-    color:var(--ink); font-family:"Segoe UI", Arial, sans-serif;
-  }
-  #thread { position:absolute; top:0; left:460px; }
-  header, footer { position:absolute; left:48px; right:48px; display:flex;
-                   align-items:center; justify-content:space-between; }
-  header { top:35px; height:46px; }
-  header img { width:173px; }
-  .local { display:flex; gap:11px; align-items:center; font-size:19px; color:var(--paper); }
-  main { position:absolute; top:130px; left:48px; right:48px; display:flex; justify-content:space-between; }
-  article { width:422px; }
-  #output { color:var(--paper); }
-  h2 { font:600 15px/20px "Segoe UI", Arial, sans-serif; text-transform:uppercase;
-       letter-spacing:2.6px; display:flex; align-items:center; gap:18px; margin:0 0 18px; }
-  h2::after { content:""; flex:1; height:1px; background:currentColor; opacity:.35; }
-  #input h2 { color:#625d75; }
-  #output h2 { color:#bbb7d3; }
-  .line { height:66px; display:flex; align-items:center; overflow:hidden; }
-  .text { white-space:pre; font:33px/1.35 Georgia,serif; letter-spacing:-.65px; width:max-content; }
-  .text[dir=rtl] { margin-left:auto; font: 41px/1.45 Dubai,"Segoe UI",sans-serif; letter-spacing:0; }
-  .text[lang=hi] { font: 33px/1.6 "Nirmala UI",sans-serif; letter-spacing:0; }
-  .text[lang=ur] { font-size:37px; }
-  .secret, .masked { position:relative; display:inline-block; }
-  .secret::after { content:""; position:absolute; height:3px; inset:auto 0 0;
-                   background:#8073bd; transform:scaleX(var(--found)); transform-origin:left; }
-  [dir=rtl] .secret::after { transform-origin:right; bottom:7px; }
-  .masked { vertical-align:middle; overflow:hidden; border-radius:3px; margin-top:-4px;
-            color:var(--ink); background:var(--mint); direction:ltr; unicode-bidi:isolate;
-            font: bold 25px/40px Consolas,monospace; padding:0 9px; letter-spacing:-.6px; }
-  .masked span { display:block; }
-  footer { bottom:32px; height:32px; }
-  .languages { display:flex; gap:16px; font-size:20px; font-weight:600; letter-spacing:-.35px; }
-  .languages span+span::before { content:"/"; font: normal 19px Georgia; color:#9389b9; margin-right:16px; }
-  .index { display:flex; align-items:center; gap:16px; font:19px Consolas,monospace; color:#b6b1d1; }
-  #number { color:var(--mint); }
-  #rail { display:flex; gap:5px; }
-  #rail i { display:block; width:38px; height:3px; background:#575371; }
-  #rail .on { background:var(--mint); }
+*{box-sizing:border-box}
+body{margin:0;background:#030407;color:white;font:16px "Segoe UI",sans-serif;height:100dvh;display:grid;place-items:center}
+main{width:min(100%,(100dvh - 66px)*16/9,1600px)}
+canvas{width:100%;display:block;aspect-ratio:16/9}
+nav{height:64px;display:flex;gap:24px;align-items:center;padding:0 22px;color:#b7b8c7}
+button{font:inherit;color:white;background:none;border:0;cursor:pointer;width:60px}
+input{flex:1;min-width:0;accent-color:#ff672e;cursor:pointer}
+output{font:14px Consolas,monospace}
 </style>
-<canvas id="thread" width="200" height="480" aria-hidden="true"></canvas>
-<header>
-  <img src="../docs/assets/cloakix.svg" alt="Cloakix">
-  <div class="local">
-    <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="#bce9ca" stroke-width="1.65">
-      <rect x="5" y="5" width="14" height="14" rx="2"/>
-      <path d="M9 1v4m6 0V1M9 19v4m6 0v-4M1 9h4m0 6H1m18-6h4m0 6h-4M9 12l2 2 4-4"/>
-    </svg>Processed locally
-  </div>
-</header>
-<main>
-  <article id="input"><h2>Original</h2><div></div></article>
-  <article id="output"><h2>Masked</h2><div></div></article>
-</main>
-<footer>
-  <div class="languages"></div>
-  <div class="index"><span id="number"></span><span id="rail"></span><span id="total"></span></div>
-</footer>
+<div id="art" hidden><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 444 100" role="img" aria-labelledby="title">
+  <title id="title">Cloakix</title>
+  <style>
+    .ring { fill: #413983 }
+    .bar { fill: #208160 }
+    .type { fill: #292544 }
+    @media (prefers-color-scheme: dark) {
+      .ring, .type { fill: #f5f3ed }
+      .bar { fill: #bce9ca }
+    }
+  </style>
+  <g id="mark">
+    <path class="ring" d="M90.9 26A48 48 0 1 0 90.9 74L71.85 63A26 26 0 1 1 71.85 37Z"/>
+    <path class="bar" d="M43 40H100L89 60H32Z"/>
+  </g>
+  <g class="type" fill-rule="evenodd">
+    <path d="M187 35 174.6 40Q170.7 28 159 28C146.8 28 140.5 37.1 140.5 50S146.8 72 159 72Q171 72 175.1 59L187.6 63.8C183.7 77 173.6 84 159 84C138.3 84 126 69.4 126 50S138.7 16 159 16C173 16 183.7 23.1 187 35Z"/>
+    <path d="M194 16H207.5V83H194Z"/>
+    <path d="M239.5 33C224.3 33 214 43.7 214 58.6S224.3 84.2 239.5 84.2 265 73.5 265 58.6 254.7 33 239.5 33ZM239.5 44C247.3 44 251.4 50.1 251.4 58.6S247.3 73.2 239.5 73.2 227.6 67.1 227.6 58.6 231.7 44 239.5 44Z"/>
+    <path d="M270 48Q273 33 292.3 33Q313.4 33 313.4 52.2V83H301V77Q296.8 84.2 285.5 84.2C275.3 84.2 269 78.7 269 69.8Q269 56.9 286.2 54.3L300.3 52.2V50.7Q300.3 43 291.9 43Q284 43 282.2 50.5ZM300.3 61 289.6 62.7Q282.1 63.8 282.1 69Q282.1 74.5 289.1 74.5C296 74.5 300.3 70.3 300.3 64Z"/>
+    <path d="M322 16H335.4V54.8L353.4 34.3H369.2L350.2 54.8 370.3 83H354.2L341.1 64 335.4 70V83H322Z"/>
+    <path d="M374 34.3H387.4V83H374Z"/>
+    <circle cx="380.7" cy="20.2" r="7.6"/>
+    <path transform="translate(392 0) scale(.68 1)" d="M0 34.3H22L37 49.5 51 34.3H73L48 57.7 75 83H52L36 66.6 21 83H0L25 58Z"/>
+  </g>
+</svg>
+</div>
+<main><canvas width="1920" height="1080" aria-label="Cloakix masking demo in eight languages"></canvas>
+<nav><button>Pause</button><input type="range" min="0" max="16" value="0" step=".01" aria-label="Seek"><output></output></nav></main>
 <script>
-  const $ = s => document.querySelector(s);
-  const ctx = $("#thread").getContext("2d");
-  // A continuous fan of engraved lines crosses the boundary between paper and ink.
-  function threads(time) {
-    ctx.clearRect(0, 0, 200, 480);
-    const color = ctx.createLinearGradient(0,0,200,0);
-    color.addColorStop(0, "#aaa0cd"); color.addColorStop(.499, "#8276b4");
-    color.addColorStop(.501, "#9288ca"); color.addColorStop(1, "#bce9ca");
-    // Concentrate the movement at the line being masked. The rest of the
-    // engraving stays in register and compresses to transparent GIF pixels.
-    const center=(time-.30)*344+110;
-    const envelope=Math.sin(Math.PI*unit(time/1.55))**2;
-    ctx.lineWidth=1.1;
-    ctx.strokeStyle=color;
-    for (let i=0; i<27; i++) {
-      const p=i/26;
-      ctx.beginPath();
-      for (let y=-2; y<=482; y+=2) {
-        const t=y/480;
-        const wave=.35*envelope*Math.max(0, 1-((y-center)/120)**2)**3;
-        const x=100+63*Math.sin(6.5*t+3*p-1.62+wave*Math.sin(Math.PI*t)*1.8)
-                +18*Math.cos(10*t+2*p+wave)+10*(p-.5);
-        ctx.lineTo(x,y);
-      }
-      ctx.stroke();
-    }
+const samples=[{"lang": "English", "prefix": "Email ", "suffix": "", "value": "nora@example.org", "token": "<EMAIL_1>", "direction": "ltr"}, {"lang": "Arabic", "prefix": "\u062c\u0648\u0627\u0644\u064a ", "suffix": "", "value": "\u0660\u0665\u0665\u0661\u0662\u0663\u0664\u0665\u0666\u0667", "token": "<PHONE_1>", "direction": "rtl"}, {"lang": "Urdu", "prefix": "\u0645\u06cc\u0631\u0627 \u0646\u0627\u0645 ", "suffix": " \u06c1\u06d2\u06d4", "value": "\u062d\u0646\u0627 \u0645\u0644\u06a9", "token": "<PERSON_1>", "direction": "rtl"}, {"lang": "Roman Urdu", "prefix": "Mera naam ", "suffix": " hai.", "value": "Hina", "token": "<PERSON_1>", "direction": "ltr"}, {"lang": "Hindi", "prefix": "\u092e\u0947\u0930\u093e \u0928\u093e\u092e ", "suffix": " \u0939\u0948\u0964", "value": "\u0930\u0935\u093f", "token": "<PERSON_1>", "direction": "ltr"}, {"lang": "French", "prefix": "N\u00b0 de dossier ", "suffix": "", "value": "67231", "token": "<MRN_1>", "direction": "ltr"}, {"lang": "German", "prefix": "Ich hei\u00dfe ", "suffix": ".", "value": "Max Weber", "token": "<PERSON_1>", "direction": "ltr"}, {"lang": "Spanish", "prefix": "Pasaporte ", "suffix": "", "value": "AB1234567", "token": "<PASSPORT_1>", "direction": "ltr"}];
+const W=1280, H=720, DUR=16;
+const g=document.querySelector('canvas').getContext('2d',{alpha:false});
+const ink='#08090f', white='#f6f6fa', orange='#ff672e', blue='#586eff';
+const PI=Math.PI, rad=d=>d*PI/180, sin=Math.sin,cos=Math.cos;
+const sat=x=>Math.max(0,Math.min(1,x));
+const lerp=(a,b,u)=>a+(b-a)*u;
+const ease=x=>{x=sat(x);return x<.5?8*x**4:1-8*(1-x)**4};
+const soft=x=>.5-.5*cos(sat(x)*PI), out=x=>1-(1-sat(x))**4;
+const canvas=g.canvas;
+const art=[...document.querySelectorAll('#art .type path,#art .type circle')].map(e=>{
+  let p=new Path2D(e.getAttribute('d')||'');
+  if(e.tagName==='circle') p.arc(+e.getAttribute('cx'),+e.getAttribute('cy'),+e.getAttribute('r'),0,2*PI);
+  const m=e.transform.baseVal.consolidate()?.matrix;
+  if(!m) return p;
+  let a=new Path2D(); a.addPath(p,m);return a;
+});
+function wordmark(x,y,width,color=white){
+  g.save(); g.translate(x,y);g.scale(width/318,width/318);g.translate(-126,-50);
+  g.fillStyle=color;for(const p of art)g.fill(p,'evenodd');
+  g.restore();
+}
+function fill(c,x=0,y=0,w=W,h=H){g.fillStyle=c;g.fillRect(x,y,w,h)}
+function path(points,c,stroke=0,closed=true){
+  g.beginPath();g.moveTo(...points[0]);for(let i=1;i<points.length;i++)g.lineTo(...points[i]);
+  if(closed)g.closePath();
+  if(stroke){g.lineWidth=stroke;g.strokeStyle=c;g.stroke()}else{g.fillStyle=c;g.fill()}
+}
+function gradient(x0,y0,x1,y1,colors){
+  let a=g.createLinearGradient(x0,y0,x1,y1);
+  colors.forEach((v,i)=>Array.isArray(v)?a.addColorStop(...v):a.addColorStop(i/(colors.length-1),v));return a;
+}
+function line(x1,y1,x2,y2,c,w=1){path([[x1,y1],[x2,y2]],c,w,false)}
+function wash(x,y,r,c){
+  const a=g.createRadialGradient(x,y,0,x,y,r);
+  a.addColorStop(0,c);a.addColorStop(1,c.slice(0,7)+'00');fill(a)
+}
+function text(str,x,y,size,color=white,weight=500,family='"Segoe UI",Arial',spacing=-.04,align='left'){
+  g.font=weight+' '+size+'px '+family;g.fillStyle=color;
+  g.letterSpacing=size*spacing+'px';g.textAlign=align;g.textBaseline='alphabetic';
+  g.fillText(str,x,y);
+}
+function slab(x,y,w,h,color,skew=.42){
+  const dx=h*skew;
+  path([[x+dx,y],[x+w+dx,y],[x+w,y+h],[x,y+h]],color);
+}
+// Orthographic product shot. Each machined layer has a separate cap, barrel,
+// cut ends and two bevels. Motion changes its view, separation and lighting.
+function sculpture(t,cx,cy,R,ry,rx,rz,spread,shine) {
+  g.save();g.translate(cx,cy);g.scale(R,R);
+  const X=cos(ry),Y=sin(rx)*sin(ry);
+  const a=X*cos(rz)-Y*sin(rz), b=X*sin(rz)+Y*cos(rz);
+  const c=-cos(rx)*sin(rz), d=cos(rx)*cos(rz);
+  const e=sin(ry)*cos(rz)+cos(ry)*sin(rx)*sin(rz);
+  const f=sin(ry)*sin(rz)-cos(ry)*sin(rx)*cos(rz);
+  const proj=(x,y,z)=>[a*x+c*y+e*z,b*x+d*y+f*z];
+  function layer(z,theta){
+    const A=a*cos(theta)+c*sin(theta),B=b*cos(theta)+d*sin(theta);
+    const C=c*cos(theta)-a*sin(theta),D=d*cos(theta)-b*sin(theta);
+    return (x,y)=>[A*x+C*y+e*z,B*x+D*y+f*z]
   }
-  function showScene({languages, rows, index, total}) {
-    $(".languages").replaceChildren(...languages.map(language=>{
-      const item=document.createElement("span");
-      item.textContent=language;
-      return item;
-    }));
-    $("#number").textContent=String(index+1).padStart(2,"0");
-    $("#total").textContent=String(total).padStart(2,"0");
-    $("#rail").replaceChildren(...Array.from({length:total},(_,i)=>{
-      const segment=document.createElement("i");
-      segment.classList.toggle("on", i===index);
-      return segment;
-    }));
-    for (const id of ["input","output"]) {
-      const box=$("#"+id+" div");
-      box.replaceChildren();
-      for (const {prefix,value,suffix,token,direction,lang} of rows) {
-        const line=document.createElement("div");
-        line.className="line";
-        const text=document.createElement("div");
-        text.className="text"; text.dir=direction; text.lang=lang;
-        const mark=document.createElement("bdi");
-        mark.className=id==="input"?"secret":"masked";
-        if(id==="input") mark.textContent=value;
-        else {
-          const tag=document.createElement("span");
-          tag.textContent=token;
-          mark.append(tag);
-        }
-        text.append(prefix,mark,suffix);
-        line.append(text); box.append(line);
-        if (text.scrollWidth>box.clientWidth) throw Error("Text too wide: "+text.textContent);
+  const angle=rad(30), side=rad(330);
+  const cap=(map,wr=1,ir=.54)=>{
+    // Parametric circular machining profile projected onto the current plane.
+    g.beginPath();
+    for(let j=0;j<=140;j++){
+      let q=lerp(angle,side,j/140);
+      let [x,y]=map(wr*cos(q),wr*sin(q));
+      if(!j)g.moveTo(x,y);else g.lineTo(x,y)
+    }
+    for(let j=140;j>=0;j--){let q=lerp(angle,side,j/140);g.lineTo(...map(ir*cos(q),ir*sin(q)))}
+    g.closePath()
+  };
+  const field=(offset,lightness)=>gradient(-.8+offset,-1.22, .72+offset,1.18,lightness);
+  const metal=field(shine*.4,['#0a0d46','#1424ab','#b2dcff','#344bff','#1311a3','#05073a','#516bff','#2033c5','#8eaaff','#11175e']);
+  const edge=field(shine*.33,['#455cff','#ecfaff','#4c67ff','#a3ceff','#273cd3','#070e68','#546eff','#e5f9ff','#3e50d6']);
+  const n=10;
+  for(let k=n-1;k>=0;k--){
+    const v=k/(n-1),z=.3-v*(.64+spread);
+    const theta=-v*(.16+.54*spread);
+    const front=layer(z,theta),back=layer(z-.048,theta);
+    // The two projected silhouettes enclose the barrel, including its inner edge.
+    cap(back);g.fillStyle='#04082f';g.fill();
+    for(let r of [1,.54]){
+      g.beginPath();
+      for(let j=0;j<=140;j++){
+        let q=lerp(angle,side,j/140);g.lineTo(...back(r*cos(q),r*sin(q)));
       }
-    }
-  }
-  const unit = n=>Math.min(1,Math.max(0,n));
-  const ease = n=>1-(1-unit(n))**4;
-  function drawFrame(t) {
-    const exit=unit((t-1.56)/.4);
-    const enter=ease(t/.45);
-    threads(t);
-    for (const selector of [".languages","#number","#rail"]) {
-      $(selector).style.opacity=enter*(1-exit);
-    }
-    for (const [i,line] of document.querySelectorAll(".line").entries()) {
-      const j=i%3;
-      const output=i>=3;
-      const arrival=ease((t-j*.095-(output ? .23 : 0))/.43);
-      const lift=unit((t-1.56-(2-j)*.055)/.28)**3;
-      const text=line.firstChild;
-      text.style.transform="translateY("+(68*(1-arrival-lift))+"px)";
-      text.style.opacity=unit(arrival*2)*(1-lift);
-      const mark=text.querySelector("bdi");
-      const rtl=text.dir==="rtl";
-      const scan=unit((t-.21-j*.19)/.38);
-      if (!output) {
-        mark.style.setProperty("--found",ease(scan));
-      } else {
-        const reveal=ease((t-.53-j*.21)/.40);
-        const lead=ease((t-.31-j*.21)/.39);
-        const crop=lead*125;
-        // The travelling edge uses the same 11:20 cut as the bar in the mark.
-        const cut=Math.min(22, lead*mark.offsetWidth, (1-lead)*mark.offsetWidth);
-        const edge=rtl?100-crop:crop;
-        const origin=rtl?100:0;
-        mark.style.clipPath="polygon("+origin+"% 0,"+edge+"% 0,calc("+edge+"% - "+cut+"px) 100%,"+origin+"% 100%)";
-        mark.firstChild.style.transform="translateY("+(1-reveal)*42+"px)";
+      for(let j=140;j>=0;j--){
+        let q=lerp(angle,side,j/140);g.lineTo(...front(r*cos(q),r*sin(q)));
       }
+      g.closePath();g.fillStyle=metal;g.fill();
     }
+    for(const q of [angle,side]){
+      const X=cos(q),Y=sin(q);
+      path([back(X,Y),front(X,Y),front(.54*X,.54*Y),back(.54*X,.54*Y)],q===angle?'#1528bd':'#5665ef');
+    }
+    cap(front);
+    g.fillStyle=k?field(.09*v,['#739fff','#2230ca','#0a1161','#142cbb','#060927','#4354f8']):
+      field(shine*.31,['#1422a8',[.22,'#8abaff'],[.31,'#607cff'],[.47,'#304cf5'],[.67,'#1417b3'],[.84,'#2135eb'],'#586eff']);
+    g.fill();
+    if(k===0){
+      g.save();g.clip();
+      const hot=g.createRadialGradient(-.42+shine*.4,-.81,0,-.42+shine*.4,-.81,1.6);
+      hot.addColorStop(0,'#c5efff70');hot.addColorStop(.52,'#5566ff00');hot.addColorStop(1,'#01044570');
+      fill(hot,-2,-2,4,4);g.restore()
+    }
+    cap(front);g.lineWidth=k ? .0048 : .009;g.strokeStyle=edge;g.stroke();
+    cap(front,.991,.549);g.strokeStyle=k?'#1b2bd7':'#eaf9ff66';g.lineWidth=.0028;g.stroke();
   }
-</script>
-</html>
+  const z=.376,h=.198,shift=spread*.38;
+  const bar=[[-.13+shift,-h],[1.155+shift,-h],[.93+shift,h],[-.355+shift,h]];
+  const face=(z)=>bar.map(([x,y])=>proj(x,y,z));
+  const deep=face(z-.25),top=face(z);
+  path(deep,'#aa2410');
+  for(let j of [0,1,2,3]){
+    let end=(j+1)%4;
+    path([top[j],top[end],deep[end],deep[j]],['#ffbe71','#ed4611','#9c2103','#ec4811'][j])
+  }
+  path(top,gradient(-.35,-.45,1,.12,['#ff4920','#ff7228','#ff9e50','#ff5a17']));
+  path(top,gradient(-.35,-.45,1,.12,['#ffce92','#ff7741','#fff1c6','#ff9358']),.007);
+  g.restore();
+}
+function hero(phase){
+  const u=soft(phase);
+  fill(ink);
+  wash(980,330,700,'#20277599');
+  wash(950,30,460,'#15255c80');
+  const cx=920+10*u;
+  sculpture(phase,cx,368,263+15*u,-.63+.21*u,-.35+.10*u,-.23+.15*u,.245-.20*u,-1+1.55*u);
+  wordmark(80,294,475);
+  text("Mask personal data.",84,430,50,white,500);
+  text("Keep the context.",84,490,50,"#a2a7bf",500);
+}
+// Each annotated line comes from Cloakix. Shape complete text runs, including
+// the joining forms in Arabic and the combining marks in Hindi.
+function example(i,x,y,score,maxW,size,center=false){
+  const {prefix,suffix,value,token,lang,direction}=samples[i];
+  const rtl=direction==='rtl', hi=i===4;
+  const face=rtl?'Dubai,"Segoe UI"':hi?'"Nirmala UI"':'"Segoe UI",Arial';
+  const space=(rtl||hi)?0:-.038;
+  const font=(n,number=false)=>{
+    g.font=(number?'bold ':'500 ')+n+'px '+(number?'Consolas,monospace':face);
+    g.letterSpacing=(number?-.045:space)*n+'px'
+  };
+  const measure=(str,num=false)=>{font(num?size*.77:size,num);return g.measureText(str).width}
+  const setup=()=>{
+    const pre=measure(prefix),post=measure(suffix),raw=measure(value),tag=measure(token,true);
+    return {pre,post,raw,tag,len:pre+post+Math.max(raw,tag)}
+  };
+  let w=setup();
+  if(w.len>maxW){size*=maxW/w.len;w=setup()}
+  const u=ease((score-.27)/.37),cover=out(score/.36),open=out((score-.56)/.44);
+  const span=lerp(w.raw,w.tag,u),length=w.pre+w.post+span;
+  const left=center?x-length/2:rtl?x+maxW-length:x;
+  const start=left+(rtl?w.post:w.pre);
+  const before=rtl?left+w.post+span:left,after=rtl?left:left+w.pre+span;
+  function paint(str,px,col,number=false){
+    font(number?size*.77:size,number);g.textAlign='left';
+    g.direction=number?'ltr':direction;g.fillStyle=col;
+    g.textBaseline='alphabetic';g.fillText(str,px,y);
+  }
+  paint(prefix,before,white);paint(suffix,after,white);
+  const pad=size*.08;
+  const width=span+pad*2;
+  const h=size*1.05;
+  const top=y-.805*size;
+  const clip=score<.39?1-cover:open;
+  if(clip>0){
+    g.save();
+    const leftFirst=score<.39?rtl:!rtl;
+    g.beginPath();g.rect(start-pad+(leftFirst?0:(1-clip)*width),top-.5*h,width*clip,2*h);g.clip();
+    if(score<.39)paint(value,start,'#b7c6ff');else paint(token,start,'#ff8350',true);
+    g.restore();
+  }
+  const bar=cover-open;
+  if(bar>.001){
+    const begin=rtl?1-cover:open;
+    const bwidth=width*bar;
+    const dx=Math.min(.14*h,bwidth*.32,Math.max(0,(1-bar)*h*.9));
+    slab(start-pad+begin*width,top,bwidth-dx,h,orange,dx/h);
+  }
+  g.direction='ltr';
+}
+function miniature(x,y){
+  g.save();g.translate(x,y);g.scale(.45,.45);
+  g.fillStyle=white;g.fill(new Path2D(document.querySelector('#mark .ring').getAttribute('d')));
+  g.fillStyle=orange;g.fill(new Path2D(document.querySelector('#mark .bar').getAttribute('d')));g.restore();
+  wordmark(x+57,y+22.5,144)
+}
+function label(str,x,y,col='#b6bbd5',align='left'){
+  text(str.toUpperCase(),x,y,21,col,600,'Consolas,monospace',.09,align)
+}
+function scene(t,ids,base,duration){
+  const p=t-base;
+  const big=ids.length===1;
+  const rtl=ids[0]===1;
+  fill(ink);
+  // A cropped, edge-on section of the same blue extrusion.
+  g.save();
+  wash(1290,300,610,'#24266066');
+  const move=soft((t-2.4)/13);
+  sculpture(t,1838,410,648,.64-.10*move,.16,-.26,-.04,-.45+.7*move);
+  g.restore();
+  miniature(74,61);
+  for(let j=0;j<8;j++){
+    slab(78+j*20,636,12,13,ids.includes(j)?orange:'#343952');
+  }
+  label('8 languages',267,650,'#b2bbd8');
+  for(const [index,i] of ids.entries()){
+    const q=p-index*.095;
+    const entry=out(q/.39), exit=ease((p-duration+.345-index*.035)/.36);
+    const score=sat((p-(big ? .92 : .96)-index*.34)/(big ? .84 : 1.05));
+    const opacity=entry*(1-exit);
+    g.save();
+    g.translate(0,(1-entry)*76-exit*66);g.globalAlpha=opacity;
+    if(big){
+      const x=rtl?996:92;
+      label(samples[i].lang,x,274,orange,rtl?'right':'left');
+      example(i,rtl?87:x,428,score,909,rtl?126:85);
+    }else{
+      const y=243+index*145;
+      label(samples[i].lang,78,y-9,'#aeb8de');
+      example(i,297,y,score,710,i===2?69:53);
+    }
+    g.restore();
+  }
+}
+function wipe(p){
+  if(p<=0||p>=1)return;
+  // A single angled band carries the cut of the logomark across the screen.
+  const u=soft(p);
+  const l=lerp(-W*1.93,W*1.27,u);
+  slab(l-60,0,W*1.41,H,blue,.45);
+  slab(l,0,W*1.38,H,orange,.45)
+}
+function draw(sec) {
+  const t=(sec%DUR+DUR)%DUR;
+  g.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
+  if(t<2.4||t>=15.36)hero((t<2.4?t+.64:t-15.36)/3.04);
+  else if(t<4.95)scene(t,[0],2.29,2.69);
+  else if(t<7.5)scene(t,[1],4.95,2.60);
+  else if(t<11.42)scene(t,[2,3,4],7.50,3.96);
+  else scene(t,[5,6,7],11.42,4.12);
+  for(let cut of [2.4,15.36])wipe((t-cut+.31)/.62);
+}
+
+const slider=document.querySelector("input"),button=document.querySelector("button");
+let playing=!location.search&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
+let sec=0, last;
+function update(){
+  draw(sec);slider.value=sec;
+  button.textContent=playing?'Pause':'Play';
+  document.querySelector('output').textContent='0:'+String(Math.floor(sec)).padStart(2,'0')+' / 0:16';
+}
+function frame(now){
+  if(playing){sec=(sec+(now-(last??now))/1000)%DUR;update()}
+  last=now;requestAnimationFrame(frame)
+}
+button.onclick=()=>{playing=!playing;update()};
+slider.oninput=()=>{playing=false;sec=Number(slider.value);update()};
+canvas.onclick=button.onclick;
+document.onkeydown=e=>{if(e.code==='Space'&&e.target!==button){e.preventDefault();button.onclick()}};
+update();if(!location.search)requestAnimationFrame(frame)
+</script></html>

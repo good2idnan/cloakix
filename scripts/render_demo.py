@@ -1,138 +1,181 @@
-"""Rebuild the README animation and reduced-motion still from the local rules engine.
+"""Build the README demo from local Cloakix masking results.
 
-Install with `pip install -e . pillow playwright`, then `playwright install chromium`.
-Run `python scripts/render_demo.py` or pass `--channel chrome` to use installed Chrome.
+Install the checkout, Playwright, Chrome and FFmpeg. Run with --gif for the
+README animation or --movie for the MP4 and still. Without a format option,
+write proof frames only. Open scripts/demo.html to preview offline.
 """
 
-from __future__ import annotations
-
 import argparse
-from io import BytesIO
+import base64
+import json
+import subprocess
+import tempfile
 from pathlib import Path
-from unicodedata import bidirectional
 
-from PIL import Image
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import sync_playwright
 
 from cloakix import Masker
 
-TEMPLATE = Path(__file__).with_name("demo.html").resolve()
-ASSETS = TEMPLATE.parent.parent / "docs" / "assets"
-SCENES = [
-    (
-        ["Arabic", "English"],
-        ["ar", "ar", "en"],
-        "اسمي نورة الحربي\nجوالي ٠٥٥١٢٣٤٥٦٧\nEmail nora@example.org",
-    ),
-    (
-        ["Urdu", "Roman Urdu", "Hindi"],
-        ["ur", "ur-Latn", "hi"],
-        "میرا نام صبا اقبال ہے۔\nMera naam Ali Khan hai.\nफ़ाइल नंबर ४८२१३",
-    ),
-    (
-        ["French", "German", "Spanish"],
-        ["fr", "de", "es"],
-        "N° de dossier 67231\nIch heiße Max Weber.\nPasaporte AB1234567",
-    ),
+ROOT = Path(__file__).resolve().parent
+ASSETS = ROOT.parent / "docs" / "assets"
+PLAYER = ROOT / "demo.html"
+EXAMPLES = [
+    ("English", "Email nora@example.org"),
+    ("Arabic", "جوالي ٠٥٥١٢٣٤٥٦٧"),
+    ("Urdu", "میرا نام حنا ملک ہے۔"),
+    ("Roman Urdu", "Mera naam Hina hai."),
+    ("Hindi", "मेरा नाम रवि है।"),
+    ("French", "N° de dossier 67231"),
+    ("German", "Ich heiße Max Weber."),
+    ("Spanish", "Pasaporte AB1234567"),
 ]
 
 
-def demo_rows(masker: Masker, text: str) -> list[dict[str, str]]:
-    """Each storyboard line highlights one identifier from a single masking call."""
-    result = masker.mask(text)
+def compose():
+    masker = Masker(languages=["ar", "en", "ur", "hi", "fr", "de", "es"], ner=False)
     rows = []
-    start = 0
-    for line, masked, entity in zip(
-        text.splitlines(), result.text.splitlines(), result.entities, strict=True
-    ):
-        if not start <= entity.start < entity.end <= start + len(line):
-            raise ValueError("Update the storyboard to match the detected spans")
-        prefix, suffix = line[: entity.start - start], line[entity.end - start :]
-        # Values of the same type may recur as scenes evolve. Read the actual tag.
-        token = masked.removeprefix(prefix).removesuffix(suffix)
-        if masked != prefix + token + suffix or not token.startswith(f"<{entity.type}_"):
-            raise ValueError("The masked line no longer matches its detected entity")
+    for lang, line in EXAMPLES:
+        result = masker.mask(line)
+        (entity,) = result.entities
+        prefix, suffix = line[: entity.start], line[entity.end :]
+        tag = result.text.removeprefix(prefix).removesuffix(suffix)
+        assert tag == f"<{entity.type}_1>"
         rows.append(
             dict(
+                lang=lang,
                 prefix=prefix,
-                value=text[entity.start : entity.end],
                 suffix=suffix,
-                token=token,
-                direction="rtl" if bidirectional(line[0]) in {"R", "AL"} else "ltr",
+                value=line[entity.start : entity.end],
+                token=tag,
+                direction="rtl" if lang in ("Urdu", "Arabic") else "ltr",
             )
         )
-        start += len(line) + 1
-    return rows
+    # Keep the player standalone. Refresh only its embedded logo and sample data.
+    html = PLAYER.read_text("utf8")
+    logo = (ASSETS / "cloakix.svg").read_text("utf8").rstrip()
+    start = html.index("<svg ")
+    end = html.index("</svg>", start) + len("</svg>")
+    demo = html[:start] + logo + html[end:]
+    start = demo.index("const samples=") + len("const samples=")
+    end = demo.index(";\n", start)
+    demo = demo[:start] + json.dumps(rows) + demo[end:]
+    if demo != html:
+        PLAYER.write_text(demo, "utf8")
 
 
-def capture(page: Page, time: float) -> Image.Image:
-    page.evaluate("drawFrame", time)
-    return Image.open(BytesIO(page.screenshot())).convert("RGB")
+def capture(page, t, png=False):
+    uri = page.evaluate(
+        """([time, png])=>{
+        draw(time);
+        return canvas.toDataURL(png?'image/png':'image/jpeg',.975);
+    }""",
+        [t, png],
+    )
+    return base64.b64decode(uri.split(",", 1)[1])
 
 
-def brand_exports(page: Page, dest: Path) -> None:
-    """Export the editable mark and transparent wordmarks from the same master."""
-    source = (ASSETS / "cloakix.svg").read_text(encoding="utf-8")
-    icon = source.split('  <g class="type"', 1)[0].replace("444 100", "100 100")
-    (dest / "cloakix-mark.svg").write_text(icon + "</svg>\n", encoding="utf-8")
-    page.set_viewport_size({"width": 1776, "height": 400})
-    page.set_content('<body style="margin:0">' + source + "</body>")
-    for theme in ("light", "dark"):
-        page.emulate_media(color_scheme=theme)
-        page.screenshot(path=dest / f"cloakix-{theme}.png", omit_background=True)
-
-
-def render(channel: str | None, previews: Path | None) -> None:
-    masker = Masker(languages=["ar", "en", "ur", "hi", "fr", "de", "es"], ner=False)
-    if previews:
-        previews.mkdir(exist_ok=True, parents=True)
-    frames = []
-    delays = []
-    with sync_playwright() as playwright:
-        browser = playwright.chromium.launch(channel=channel)
-        page = browser.new_page(viewport={"width": 1120, "height": 480}, color_scheme="light")
-        page.goto(TEMPLATE.as_uri())
-        for index, (languages, codes, text) in enumerate(SCENES):
-            rows = demo_rows(masker, text)
-            for row, code in zip(rows, codes, strict=True):
-                row["lang"] = code
-            page.evaluate(
-                "showScene",
-                dict(languages=languages, rows=rows, index=index, total=len(SCENES)),
-            )
-            if previews:
-                for t in [0.65, 1.55]:
-                    capture(page, t).save(previews / f"{index}-{t}.png")
-                continue
-            for tick in range(40):
-                frame = capture(page, tick / 20)
-                if index == 0 and tick == 31:
-                    frame.save(ASSETS / "demo-still.png", optimize=True)
-                if not frames:
-                    palette = capture(page, 1.55).quantize(colors=128)
-                frames.append(frame.quantize(palette=palette, dither=Image.Dither.NONE))
-                delays.append(2650 if tick == 31 else 50)
-        brand_exports(page, previews or ASSETS)
-        browser.close()
-
-    if not previews:
-        # Viewers that show only frame zero see the complete first comparison.
-        frames = frames[31:] + frames[:31]
-        delays = delays[31:] + delays[:31]
-        frames[0].save(
-            ASSETS / "demo.gif",
-            save_all=True,
-            append_images=frames[1:],
-            duration=delays,
-            loop=0,
-            disposal=1,
-            optimize=True,
+def make_gif(page):
+    # Lossless captures let the encoder skip stationary details between frames.
+    fps = 20
+    page.evaluate("canvas.width=896;canvas.height=504")
+    with tempfile.TemporaryDirectory(dir=ROOT) as temp:
+        folder = Path(temp)
+        for i in range(16 * fps):
+            (folder / f"{i:03}.png").write_bytes(capture(page, i / fps, True))
+        common = [
+            "ffmpeg",
+            "-loglevel",
+            "error",
+            "-y",
+            "-framerate",
+            str(fps),
+            "-i",
+            str(folder / "%03d.png"),
+        ]
+        palette = str(folder / "palette.png")
+        subprocess.run(
+            [*common, "-vf", "palettegen=max_colors=224", "-frames:v", "1", palette], check=True
         )
+        subprocess.run(
+            [
+                *common,
+                "-i",
+                palette,
+                "-lavfi",
+                "paletteuse=dither=none:diff_mode=rectangle",
+                "-loop",
+                "0",
+                str(ASSETS / "demo.gif"),
+            ],
+            check=True,
+        )
+
+
+def render(args):
+    compose()
+    with sync_playwright() as pw:
+        b = pw.chromium.launch(channel="chrome")
+        page = b.new_page()
+        page.on("pageerror", lambda err: print(err))
+        page.goto(PLAYER.as_uri() + "?frame=0")
+        if args.gif:
+            make_gif(page)
+        elif not args.movie:
+            folder = ROOT.parent / ".venv" / "motion-review"
+            folder.mkdir(exist_ok=True)
+            page.evaluate("canvas.width=1024;canvas.height=576")
+            for t in args.proofs:
+                (folder / f"{t:g}.png").write_bytes(capture(page, t, True))
+        else:
+            fps = 30
+            cmd = [
+                "ffmpeg",
+                "-loglevel",
+                "error",
+                "-y",
+                "-f",
+                "image2pipe",
+                "-framerate",
+                str(fps),
+                "-vcodec",
+                "mjpeg",
+                "-i",
+                "pipe:0",
+                "-an",
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-crf",
+                "16",
+                "-threads",
+                "5",
+                "-pix_fmt",
+                "yuv420p",
+                "-movflags",
+                "+faststart",
+                str(ASSETS / "demo.mp4"),
+            ]
+            with subprocess.Popen(cmd, stdin=subprocess.PIPE) as ff:
+                for i in range(16 * fps):
+                    ff.stdin.write(capture(page, i / fps))
+                    if i % 90 == 0:
+                        print("frame", i, flush=True)
+                ff.stdin.close()
+                if ff.wait():
+                    raise RuntimeError("Video encode failed")
+            (ASSETS / "demo-still.png").write_bytes(capture(page, 0.1, True))
+        b.close()
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--channel", help="Installed Chromium channel, such as chrome or msedge")
-    parser.add_argument("--previews", type=Path, help="Write proof frames only to this directory")
-    args = parser.parse_args()
-    render(args.channel, args.previews)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--movie", action="store_true")
+    parser.add_argument("--gif", action="store_true")
+    parser.add_argument(
+        "--proofs",
+        nargs="+",
+        type=float,
+        default=[0, 1.9, 2.4, 3.1, 4.2, 5.6, 6.9, 8.25, 10.6, 14.6],
+    )
+    render(parser.parse_args())

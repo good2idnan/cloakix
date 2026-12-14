@@ -16,10 +16,12 @@
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/demo-still.png">
-  <img src="docs/assets/demo.gif" alt="Original and masked text in Arabic, English, Urdu, Roman Urdu, Hindi, French, German and Spanish. Cloakix replaces names, phone numbers, email addresses, medical record numbers and passport numbers with typed tags." width="896">
+  <img src="docs/assets/demo.gif" alt="Cloakix replaces an email, a phone number, names, a medical record number and a passport number with typed tags across eight languages." width="896">
 </picture>
 
-[Quick start](#quick-start) · [What it detects](#what-it-detects) · [Under the hood](#under-the-hood) · [REST API](docs/api.md) · [Docs](docs/usage.md)
+[Full HD demo (MP4, 16 seconds)](https://raw.githubusercontent.com/good2idnan/cloakix/main/docs/assets/demo.mp4)
+
+[Quick start](#quick-start) · [What it detects](#what-it-detects) · [Under the hood](#under-the-hood) · [REST API](docs/api.md) · [Docs](docs/usage.md) · [Roadmap](DEVELOPMENT_ROADMAP.md)
 
 </div>
 
