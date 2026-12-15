@@ -2,18 +2,28 @@
 
 ## Four-phase plan
 
-Updated 15 December 2026. **Phase 1 is implemented. Phase 2 has a working
-local pilot.** Phase 3 language pilots started early. Each phase links to
-its task list and acceptance criteria.
+Updated 15 December 2026. **Phase 2 is on GitHub. Phase 4 has started with
+local file masking.** Phase 3 language pilots continue separately. Each phase
+links to its task list and acceptance criteria.
 
 | Phase | Status | Scope and remaining work |
 |---|---|---|
 | [1. Multilingual foundation](#phase-1) | Implemented, review pending | Language routing, custom detectors, Urdu and Roman Urdu rules, Pakistan formats and offline benchmarks. Validate the experimental packs with independent reviewers. |
 | [2. Reversible masking and LLM gateway](#phase-2) | Local privacy review complete | See the [findings and fixes](docs/phase-2-privacy-review.md). Independent review and deployment checks remain open. |
 | [3. International expansion](#phase-3) | Pilot in progress | Hindi, French, German and Spanish have experimental language support. Improve standalone Hindi names, validate mixed-language text and add country-specific formats for India, the UK, the US and European countries. |
-| [4. Documents, deployment and community](#phase-4) | Planned | Start with TXT, CSV and JSON. Add Office documents, PDF redaction, OCR, batch processing, the playground and release automation. |
+| [4. Documents, deployment and community](#phase-4) | D1 verified locally | [TXT, CSV, JSON and JSON Lines](docs/documents.md) are available in the local SDK and CLI. Excel and DOCX are next. PDF, OCR, batch processing, the playground and release automation remain open. |
+
+### Phase 4 milestone
+
+Use `cloakix file visits.csv masked.csv --redact account --scan notes` on a
+synthetic CSV. This removes the entire account field and detects identifiers in
+notes. Other columns pass through. Follow the [file guide](docs/documents.md)
+for nested paths, streaming limits and the memory benchmark.
 
 ### Phase 2 milestone
+
+[Phase 2 commit e52a55f](https://github.com/good2idnan/cloakix/commit/e52a55fd604a1c4ff52b14aec93d333a5ab2413a)
+was pushed to `main`.
 
 Run `python examples/gateway.py` from an installed checkout to see a masked
 email round trip with the local echo provider. The [gateway guide](docs/gateway.md)
@@ -26,8 +36,8 @@ session stores and local models. Before deployment, verify the remaining
 
 ### Before the next release
 
-The latest offline run passed **551 tests with 97% coverage**. The
-[hosted CI run](https://github.com/good2idnan/cloakix/actions/runs/49356890982)
+The latest offline run passed **585 tests with 97% coverage**. The
+[Phase 2 hosted CI run](https://github.com/good2idnan/cloakix/actions/runs/49527429733)
 could not start because of an account billing lock. The
 [release checklist](#release-checks-and-phase-1-approval) tracks clean-install
 verification, hosted CI and review of API privacy behavior. Independent language
@@ -499,22 +509,29 @@ selection and country-specific identifier validation have independent checklists
 
 ### Phase 4 · Documents, deployment and community
 
-- [ ] **D1** Add streaming TXT and CSV, selected columns, sensitive fields and nested JSON paths. Use explicit field policies before free-text detection. **L** · Requires G1, a file policy schema and bounded I/O.
+- [x] **D1** Implement [local file masking](src/cloakix/documents) through the SDK and CLI. The [file guide](docs/documents.md) describes the supported subset.
+  - [x] Stream UTF-8 TXT lines and CSV records, including quoted newlines. Reject oversized records before publication.
+  - [x] Apply explicit whole-field redaction and selected free-text scans. Preserve unselected cells, field order and Unicode.
+  - [x] Add bounded JSON, nested field selectors, array wildcards, escaped keys and streaming JSON Lines.
+  - [x] Verify optional file-local pseudonyms across records, strict input policies, cancellation and refusal to overwrite existing files.
 - [ ] **D2** Add optional Excel and DOCX readers and writers. Cover hidden sheets, formulas and cached values, headers, comments, tracked changes and metadata. **L per format** · Requires D1, parser license review and round-trip fixtures.
 - [ ] **D3** Add PDF text extraction and actual content redaction with independent extraction and visual verification. Inventory metadata, attachments and image layers. **XL** · Requires D1, a reviewed PDF library and a declared supported subset. OCR is a separate **XL** option.
-- [ ] **D4** Add bounded batch execution, backpressure, cancellation, atomic file output, safe retries, privacy-safe metrics and deployment guides. **L** · Requires F6, G2 and D1.
+- [ ] **D4** Complete bounded batch execution and deployment guidance. **L** · Requires F6, G2 and D1.
+  - [x] Add single-file cancellation, atomic publication and aggregate counts without input text or paths.
+  - [ ] Implement multi-file scheduling, backpressure, safe retries, batch metrics and deployment guidance.
 - [ ] **D5** Package the existing sibling playground after code and license review. Use loopback defaults, synthetic examples, local assets and no retained input. **M** · Requires F3 and G1.
 - [ ] **D6** Build and install wheel and source archives in clean environments, scan dependencies and images, generate an inventory of shipped components and test signed or trusted releases against a staging index. **L** · Requires R2, approved publishing identity and artifact review.
 - [ ] **D7** Publish reproducible aggregate reports, API examples, architecture diagrams and extension recipes. Update the README, contribution guide, security policy and changelog for each supported release. **M** · Requires verified reports and package tests.
 
 **Acceptance**
 
-- [ ] Text and structured fixtures preserve unselected fields, row order, types and Unicode. Test quoted newlines, nested arrays, consistency across chunks and bounded peak memory on a declared large-file workload.
+- [x] The [34 document tests](tests/test_documents.py) cover unselected values, row order, types, Unicode, quoted newlines, nested arrays, consistency and failure handling. The [CSV memory check](benchmarks/document_memory.py) verified 512 and 8,192 rows. The larger 33,870,612-byte source used 221,758 peak traced Python bytes on Windows with rules only. See [measurement limits](docs/documents.md#reproduce-the-checks).
 - [ ] Reopen each supported output and inspect hidden content, metadata and extracted text for synthetic markers. Verify actual removal in PDFs. Strict mode rejects unsupported scans, images, embedded objects and layouts without publishing a partial result.
 - [ ] A clean installation runs offline using prepared assets. CI passes on supported platforms, scans have reviewed outcomes, and the release inventory includes licenses and versions. A contributor can run the playground and add an example pack from the published guide.
 
 ## 6. Approval checkpoint
 
 The maintainer approved **Phase 1, F1–F7** with the proposed language sequence.
-The maintainer requested Phase 2 implementation. The [four-phase plan](#four-phase-plan)
-tracks the local pilot. External provider use and deployment remain pending.
+The maintainer approved the Phase 2 push and requested a Phase 4 start.
+The [four-phase plan](#four-phase-plan) tracks local D1 progress. External
+provider use and production deployment remain pending.

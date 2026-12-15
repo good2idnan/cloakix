@@ -7,6 +7,9 @@ uses [Semantic Versioning](https://semver.org/).
 ## Unreleased
 
 ### Added
+- [Local file masking](docs/documents.md) through `cloakix file` and
+  `cloakix.documents.mask_file`. Supports streaming TXT, CSV and JSON Lines,
+  bounded JSON, selection by column or path and optional file-local pseudonyms.
 - Experimental [text gateway](docs/gateway.md) with directional policies, a local
   echo provider, authenticated HTTP routes and optional one-time restoration.
   Encrypted SQLite storage, HTTP provider adapters and framework wrappers are opt-in.
@@ -19,6 +22,12 @@ uses [Semantic Versioning](https://semver.org/).
 - A [Phase 2 privacy review](docs/phase-2-privacy-review.md) and regression checks
   for internationalized email, credential labels, tenant limits, cancellation,
   encrypted store integrity, strict JSON handling and framework state.
+
+### Changed
+- The README demo now shows the whole project: Arabic and English, six opt-in
+  languages, file masking, the gateway and the REST API. `scripts/render_demo.py`
+  builds it from real Cloakix output. The README lists the opt-in packs, the
+  shared model and the benchmarks.
 
 ## [0.1.7] - 2026-10-21
 

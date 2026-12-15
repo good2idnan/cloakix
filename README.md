@@ -16,10 +16,10 @@
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/demo-still.png">
-  <img src="docs/assets/demo.gif" alt="Cloakix replaces an email, a phone number, names, a medical record number and a passport number with typed tags across eight languages." width="896">
+  <img src="docs/assets/demo.gif" alt="Cloakix masks names, phone numbers, IDs, medical record numbers and emails in Arabic, English and six more languages, redacts CSV columns with the cloakix file command, masks LLM prompts and restores the reply once, and runs as a REST API in Docker." width="896">
 </picture>
 
-[Full HD demo (MP4, 16 seconds)](https://raw.githubusercontent.com/good2idnan/cloakix/main/docs/assets/demo.mp4)
+[Full HD demo (MP4, 24 seconds)](https://raw.githubusercontent.com/good2idnan/cloakix/main/docs/assets/demo.mp4)
 
 [Quick start](#quick-start) · [What it detects](#what-it-detects) · [Under the hood](#under-the-hood) · [REST API](docs/api.md) · [Docs](docs/usage.md) · [Four-phase plan](DEVELOPMENT_ROADMAP.md#four-phase-plan)
 
@@ -48,7 +48,8 @@ Use [custom packs](docs/custom-packs.md) to add application-specific recognizers
 - **Local processing.** Rules run offline. Optional models may download on first use.
   Review outputs for missed values before sharing them. The partial masking operator keeps
   some characters visible.
-- **Use it from any stack.** A Python library, a REST API, a CLI and a Docker image.
+- **Use it from any stack.** A Python library, a CLI for text and files, a REST API, a Docker
+  image and an experimental LLM privacy gateway.
 
 ## Quick start
 
@@ -65,7 +66,22 @@ from cloakix import Masker
 masker = Masker()
 masker.mask("New employee Sara Al-Qahtani (Iqama 2012345670) joined on 5 March 2026, mobile 0559998877").text
 # 'New employee <PERSON_1> (Iqama <NATIONAL_ID_1>) joined on <DATE_1>, mobile <PHONE_1>'
+
+# Opt in to experimental languages and the Pakistan pack
+masker = Masker(languages=["ar", "en", "ur", "hi", "fr"], regions=["gcc", "eg", "pk"])
+masker.mask("میرا نام علی خان ہے۔ موبائل 0300 1234567").text
+# 'میرا نام <PERSON_1> ہے۔ موبائل <PHONE_1>'
 ```
+
+**Local files**
+
+```bash
+cloakix file notes.txt masked.txt
+cloakix file visits.csv masked.csv --redact account --scan notes
+```
+
+The CSV command removes the full account value, scans notes and leaves other
+columns unchanged. See [file masking](docs/documents.md) for JSON paths and limits.
 
 **REST API (Docker)**
 
@@ -109,9 +125,9 @@ or stable keyed hashes. See the [usage guide](docs/usage.md).
 
 | Category | Identifiers |
 |---|---|
-| **People** | Names in Arabic and English, with or without titles |
-| **Contact** | Phone numbers (GCC, Egypt, international), email, URL, social handles, IP addresses |
-| **Government IDs** | Saudi ID and Iqama · Emirates ID · Qatar QID · Kuwait Civil ID · Bahrain CPR · Oman Civil No. · Egyptian National ID · passports |
+| **People** | Names in Arabic and English, with or without titles · Urdu, Roman Urdu, Hindi, French, German and Spanish (opt-in) |
+| **Contact** | Phone numbers (GCC, Egypt, Pakistan opt-in, international), email, URL, social handles, IP addresses |
+| **Government IDs** | Saudi ID and Iqama · Emirates ID · Qatar QID · Kuwait Civil ID · Bahrain CPR · Oman Civil No. · Egyptian National ID · Pakistan CNIC and NICOP (opt-in) · passports |
 | **Financial** | Payment cards (Luhn) · IBAN (mod-97) · bank accounts · reference/order numbers |
 | **Healthcare** | Medical record numbers · insurance numbers |
 | **Other** | Dates (Gregorian and Hijri) · addresses and P.O. boxes · cities · any other long number |
@@ -132,6 +148,7 @@ Cloakix combines **rules** and **AI models**:
 | Rules engine | Cloakix's own code (Python standard library only) | included |
 | Arabic names and places | [CAMeLBERT-Mix NER](https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-mix-ner), CAMeL Lab, NYU Abu Dhabi (Apache-2.0) | `[ner]` |
 | English names and places | [BERT-base NER](https://huggingface.co/dslim/bert-base-NER) (MIT) | `[ner]` |
+| Names in the six opt-in languages | [DistilBERT multilingual NER](https://huggingface.co/Davlan/distilbert-base-multilingual-cased-ner-hrl) (AFL-3.0), optional | `[ner]` |
 | Model runtime | Hugging Face Transformers + PyTorch, CPU only | `[ner]` |
 | REST API | FastAPI · Uvicorn | `[api]` |
 
@@ -150,6 +167,7 @@ mixed comments:
 | Latency per request | ~45 ms typical, under 100 ms for 95% of requests |
 | Memory | ~700 MB per container |
 
+The six opt-in languages are measured separately in the [multilingual benchmarks](benchmarks/README.md).
 Results on synthetic data are a starting point. Always evaluate on a sample of your own data.
 
 ## Documentation
@@ -157,17 +175,23 @@ Results on synthetic data are a starting point. Always evaluate on a sample of y
 | | |
 |---|---|
 | [Usage](docs/usage.md) | Options, operators, known values, CLI, offline models |
+| [More languages](docs/multilingual.md) | Six opt-in language packs and the optional shared model |
+| [Urdu and Pakistan](docs/urdu-pakistan.md) | Urdu cues, CNIC, Pakistani phones and cities |
+| [Custom packs](docs/custom-packs.md) | Add your own identifiers without changing Cloakix |
 | [REST API](docs/api.md) | Endpoints, Docker, configuration |
 | [Experimental privacy gateway](docs/gateway.md) | Try local chat with masked messages and optional one-time restoration |
+| [Local files](docs/documents.md) | Mask TXT, selected CSV columns and nested JSON or JSON Lines fields |
 | [Supported identifiers](docs/entities.md) | Every type and its validation rule |
 | [How it works](docs/how-it-works.md) | Normalization, scoring, merging |
 | [Extending](docs/extending.md) | Add a country, language or industry in one file |
+| [Benchmarks](benchmarks/README.md) | Datasets, results and how to reproduce them |
 
 ## Limitations
 
 Cloakix reduces risk but cannot guarantee that every identifier is found. Keep a human review
 step for public releases. Masked text that can be linked back to a person is *pseudonymized*,
-not anonymized, under GDPR, Saudi PDPL and similar laws.
+not anonymized, under GDPR, Saudi PDPL and similar laws. The six extra languages, the Pakistan
+pack, file masking and the gateway are experimental. Test them on your own data first.
 
 ## Contributing
 

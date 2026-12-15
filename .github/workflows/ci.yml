@@ -18,7 +18,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -e ".[dev]"
       - run: ruff check .
-      - run: ruff check --select S src/cloakix/gateway src/cloakix/api/gateway.py
+      - run: ruff check --select S src/cloakix/gateway src/cloakix/api/gateway.py src/cloakix/documents
       - run: ruff format --check .
       - run: mypy
 

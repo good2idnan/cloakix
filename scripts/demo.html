@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Cloakix · Multilingual masking demo</title>
+<title>Cloakix · Product demo</title>
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#030407;color:white;font:16px "Segoe UI",sans-serif;height:100dvh;display:grid;place-items:center}
@@ -39,11 +39,13 @@ output{font:14px Consolas,monospace}
   </g>
 </svg>
 </div>
-<main><canvas width="1920" height="1080" aria-label="Cloakix masking demo in eight languages"></canvas>
-<nav><button>Pause</button><input type="range" min="0" max="16" value="0" step=".01" aria-label="Seek"><output></output></nav></main>
+<main><canvas width="1920" height="1080" aria-label="Cloakix demo: Arabic and English masking, eight languages, local files, LLM gateway and REST API"></canvas>
+<nav><button>Pause</button><input type="range" min="0" max="24" value="0" step=".01" aria-label="Seek"><output></output></nav></main>
 <script>
-const samples=[{"lang": "English", "prefix": "Email ", "suffix": "", "value": "nora@example.org", "token": "<EMAIL_1>", "direction": "ltr"}, {"lang": "Arabic", "prefix": "\u062c\u0648\u0627\u0644\u064a ", "suffix": "", "value": "\u0660\u0665\u0665\u0661\u0662\u0663\u0664\u0665\u0666\u0667", "token": "<PHONE_1>", "direction": "rtl"}, {"lang": "Urdu", "prefix": "\u0645\u06cc\u0631\u0627 \u0646\u0627\u0645 ", "suffix": " \u06c1\u06d2\u06d4", "value": "\u062d\u0646\u0627 \u0645\u0644\u06a9", "token": "<PERSON_1>", "direction": "rtl"}, {"lang": "Roman Urdu", "prefix": "Mera naam ", "suffix": " hai.", "value": "Hina", "token": "<PERSON_1>", "direction": "ltr"}, {"lang": "Hindi", "prefix": "\u092e\u0947\u0930\u093e \u0928\u093e\u092e ", "suffix": " \u0939\u0948\u0964", "value": "\u0930\u0935\u093f", "token": "<PERSON_1>", "direction": "ltr"}, {"lang": "French", "prefix": "N\u00b0 de dossier ", "suffix": "", "value": "67231", "token": "<MRN_1>", "direction": "ltr"}, {"lang": "German", "prefix": "Ich hei\u00dfe ", "suffix": ".", "value": "Max Weber", "token": "<PERSON_1>", "direction": "ltr"}, {"lang": "Spanish", "prefix": "Pasaporte ", "suffix": "", "value": "AB1234567", "token": "<PASSPORT_1>", "direction": "ltr"}];
-const W=1280, H=720, DUR=16;
+const story={"pair": [{"lang": "Arabic", "direction": "rtl", "segs": [{"t": "\u0627\u0644\u062f\u0643\u062a\u0648\u0631 "}, {"v": "\u062e\u0627\u0644\u062f \u0627\u0644\u062d\u0631\u0628\u064a", "k": "<PERSON_1>"}, {"t": " \u0645\u0645\u062a\u0627\u0632\u060c \u062c\u0648\u0627\u0644\u064a "}, {"v": "\u0660\u0665\u0665\u0661\u0662\u0663\u0664\u0665\u0666\u0667", "k": "<PHONE_1>"}, {"t": " \u0648\u0631\u0642\u0645 \u0627\u0644\u0645\u0644\u0641 "}, {"v": "778812", "k": "<MRN_1>"}]}, {"lang": "English", "direction": "ltr", "segs": [{"t": "Dr. "}, {"v": "Sara Al-Qahtani", "k": "<PERSON_1>"}, {"t": ", Iqama "}, {"v": "2012345670", "k": "<NATIONAL_ID_1>"}, {"t": ", "}, {"v": "sara@example.com", "k": "<EMAIL_1>"}]}], "langs": [{"lang": "Urdu", "direction": "rtl", "segs": [{"t": "\u0645\u06cc\u0631\u0627 \u0646\u0627\u0645 "}, {"v": "\u062d\u0646\u0627 \u0645\u0644\u06a9", "k": "<PERSON_1>"}, {"t": " \u06c1\u06d2\u06d4"}]}, {"lang": "Roman Urdu", "direction": "ltr", "segs": [{"t": "Mera naam "}, {"v": "Hina", "k": "<PERSON_1>"}, {"t": " hai."}]}, {"lang": "Hindi", "direction": "ltr", "segs": [{"t": "\u092e\u0947\u0930\u093e \u0928\u093e\u092e "}, {"v": "\u0930\u0935\u093f", "k": "<PERSON_1>"}, {"t": " \u0939\u0948\u0964"}]}, {"lang": "French", "direction": "ltr", "segs": [{"t": "N\u00b0 de dossier "}, {"v": "67231", "k": "<MRN_1>"}]}, {"lang": "German", "direction": "ltr", "segs": [{"t": "Ich hei\u00dfe "}, {"v": "Max Weber", "k": "<PERSON_1>"}, {"t": "."}]}, {"lang": "Spanish", "direction": "ltr", "segs": [{"t": "Pasaporte "}, {"v": "AB1234567", "k": "<PASSPORT_1>"}]}], "file": {"command": "cloakix file visits.csv masked.csv --redact account --scan notes", "header": ["visit", "account", "notes"], "rows": [[{"lang": null, "direction": "ltr", "segs": [{"t": "V-101"}]}, {"lang": null, "direction": "ltr", "segs": [{"v": "SA0380000000608010167519", "k": "[REDACTED]"}]}, {"lang": null, "direction": "ltr", "segs": [{"t": "Call back on "}, {"v": "0551234567", "k": "[REDACTED]"}]}], [{"lang": null, "direction": "ltr", "segs": [{"t": "V-102"}]}, {"lang": null, "direction": "ltr", "segs": [{"v": "AE070331234567890123456", "k": "[REDACTED]"}]}, {"lang": null, "direction": "rtl", "segs": [{"t": "\u062c\u0648\u0627\u0644\u064a "}, {"v": "\u0660\u0665\u0665\u0669\u0669\u0669\u0668\u0668\u0667\u0667", "k": "[REDACTED]"}, {"t": " \u0648\u0631\u0642\u0645 \u0627\u0644\u0645\u0644\u0641 "}, {"v": "778812", "k": "[REDACTED]"}]}]], "summary": "2 records \u00b7 5 values masked \u00b7 other columns unchanged"}, "gateway": {"user": {"lang": null, "direction": "ltr", "segs": [{"t": "Dr. "}, {"v": "Sara Al-Qahtani", "k": "[[cx_enmi\u2026]]"}, {"t": " asked us to call "}, {"v": "0551234567", "k": "[[cx_pnlf\u2026]]"}, {"t": "."}]}, "reply": {"lang": null, "direction": "ltr", "segs": [{"t": "Please call "}, {"v": "[[cx_enmi\u2026]]", "k": "[[cx_enmi\u2026]]", "vs": "tag"}, {"t": " on "}, {"v": "[[cx_pnlf\u2026]]", "k": "[[cx_pnlf\u2026]]", "vs": "tag"}, {"t": " today."}]}, "restored": {"lang": null, "direction": "ltr", "segs": [{"t": "Please call "}, {"v": "[[cx_enmi\u2026]]", "k": "Sara Al-Qahtani", "vs": "tag", "ks": "restored"}, {"t": " on "}, {"v": "[[cx_pnlf\u2026]]", "k": "0551234567", "vs": "tag", "ks": "restored"}, {"t": " today."}]}}, "api": {"command": "docker run -d -p 8000:8000 cloakix", "request": "{\"text\": \"Call me on +971 50 123 4567\"}", "response": "{\"masked_text\": \"Call me on <PHONE_1>\", \"entities\": [\u2026]}", "stats": [["99.3%", "identifiers masked"], ["0 / 150", "clean texts changed"], ["~45 ms", "per request on CPU"]]}};
+const W=1280, H=720;
+// Scene starts. The last cut returns to the title, which loops into the start.
+const CUTS=[2.4,6.2,10.4,14.8,19.6,23.4], DUR=CUTS.at(-1)+.64;
 const g=document.querySelector('canvas').getContext('2d',{alpha:false});
 const ink='#08090f', white='#f6f6fa', orange='#ff672e', blue='#586eff';
 const PI=Math.PI, rad=d=>d*PI/180, sin=Math.sin,cos=Math.cos;
@@ -176,53 +178,59 @@ function hero(phase){
   text("Mask personal data.",84,430,50,white,500);
   text("Keep the context.",84,490,50,"#a2a7bf",500);
 }
-// Each annotated line comes from Cloakix. Shape complete text runs, including
-// the joining forms in Arabic and the combining marks in Hindi.
-function example(i,x,y,score,maxW,size,center=false){
-  const {prefix,suffix,value,token,lang,direction}=samples[i];
-  const rtl=direction==='rtl', hi=i===4;
-  const face=rtl?'Dubai,"Segoe UI"':hi?'"Nirmala UI"':'"Segoe UI",Arial';
-  const space=(rtl||hi)?0:-.038;
-  const font=(n,number=false)=>{
-    g.font=(number?'bold ':'500 ')+n+'px '+(number?'Consolas,monospace':face);
-    g.letterSpacing=(number?-.045:space)*n+'px'
+// Every line comes from Cloakix. Draw complete text runs so Arabic keeps its
+// joining forms and Hindi its combining marks. A value morphs into its key.
+const STYLE={raw:['#b7c6ff',0],tag:['#ff8350',1],restored:['#bce9ca',0]};
+function sentence(line,x,y,maxW,size,score,color=white){
+  const {segs,direction}=line, rtl=direction==='rtl';
+  const deva=segs.some(s=>/[ऀ-ॿ]/.test(s.t||s.v));
+  const face=rtl?'Dubai,"Segoe UI"':deva?'"Nirmala UI"':'"Segoe UI",Arial';
+  const space=(rtl||deva)?0:-.038;
+  const font=(n,mono)=>{
+    const px=mono?n*.77:n;
+    g.font=(mono?'bold ':'500 ')+px+'px '+(mono?'Consolas,monospace':face);
+    g.letterSpacing=(mono?-.045:space)*px+'px'
   };
-  const measure=(str,num=false)=>{font(num?size*.77:size,num);return g.measureText(str).width}
-  const setup=()=>{
-    const pre=measure(prefix),post=measure(suffix),raw=measure(value),tag=measure(token,true);
-    return {pre,post,raw,tag,len:pre+post+Math.max(raw,tag)}
-  };
-  let w=setup();
-  if(w.len>maxW){size*=maxW/w.len;w=setup()}
-  const u=ease((score-.27)/.37),cover=out(score/.36),open=out((score-.56)/.44);
-  const span=lerp(w.raw,w.tag,u),length=w.pre+w.post+span;
-  const left=center?x-length/2:rtl?x+maxW-length:x;
-  const start=left+(rtl?w.post:w.pre);
-  const before=rtl?left+w.post+span:left,after=rtl?left:left+w.pre+span;
-  function paint(str,px,col,number=false){
-    font(number?size*.77:size,number);g.textAlign='left';
-    g.direction=number?'ltr':direction;g.fillStyle=col;
-    g.textBaseline='alphabetic';g.fillText(str,px,y);
+  const style=s=>[STYLE[s.vs||'raw'],STYLE[s.ks||'tag']];
+  const measure=(str,mono)=>{font(size,mono);return g.measureText(str).width};
+  const widths=()=>segs.map(s=>s.t!==undefined?{w:measure(s.t,0)}:
+    {raw:measure(s.v,style(s)[0][1]),tag:measure(s.k,style(s)[1][1])});
+  let ws=widths();
+  const most=ws.reduce((a,w)=>a+(w.w??Math.max(w.raw,w.tag)),0);
+  if(most>maxW){size*=maxW/most;ws=widths()}
+  let j=0;
+  const parts=segs.map((s,i)=>{
+    const w=ws[i];
+    if(s.t!==undefined)return {s,span:w.w};
+    const sc=typeof score==='function'?score(j++):score;
+    return {s,sc,span:lerp(w.raw,w.tag,ease((sc-.27)/.37))};
+  });
+  function paint(str,px,col,mono){
+    font(size,mono);g.textAlign='left';g.direction=mono?'ltr':direction;
+    g.fillStyle=col;g.textBaseline='alphabetic';g.fillText(str,px,y);
   }
-  paint(prefix,before,white);paint(suffix,after,white);
-  const pad=size*.08;
-  const width=span+pad*2;
-  const h=size*1.05;
-  const top=y-.805*size;
-  const clip=score<.39?1-cover:open;
-  if(clip>0){
-    g.save();
-    const leftFirst=score<.39?rtl:!rtl;
-    g.beginPath();g.rect(start-pad+(leftFirst?0:(1-clip)*width),top-.5*h,width*clip,2*h);g.clip();
-    if(score<.39)paint(value,start,'#b7c6ff');else paint(token,start,'#ff8350',true);
-    g.restore();
-  }
-  const bar=cover-open;
-  if(bar>.001){
-    const begin=rtl?1-cover:open;
-    const bwidth=width*bar;
-    const dx=Math.min(.14*h,bwidth*.32,Math.max(0,(1-bar)*h*.9));
-    slab(start-pad+begin*width,top,bwidth-dx,h,orange,dx/h);
+  let cursor=rtl?x+maxW:x;
+  for(const q of parts){
+    const left=rtl?cursor-q.span:cursor;
+    cursor+=rtl?-q.span:q.span;
+    if(q.s.t!==undefined){paint(q.s.t,left,color,0);continue}
+    const [vs,ks]=style(q.s), sc=q.sc;
+    const cover=out(sc/.36),open=out((sc-.56)/.44);
+    const pad=size*.08,width=q.span+pad*2,h=size*1.05,top=y-.805*size;
+    const clip=sc<.39?1-cover:open;
+    if(clip>0){
+      g.save();
+      const leftFirst=sc<.39?rtl:!rtl;
+      g.beginPath();g.rect(left-pad+(leftFirst?0:(1-clip)*width),top-.5*h,width*clip,2*h);g.clip();
+      if(sc<.39)paint(q.s.v,left,...vs);else paint(q.s.k,left,...ks);
+      g.restore();
+    }
+    const bar=cover-open;
+    if(bar>.001){
+      const begin=rtl?1-cover:open, bwidth=width*bar;
+      const dx=Math.min(.14*h,bwidth*.32,Math.max(0,(1-bar)*h*.9));
+      slab(left-pad+begin*width,top,bwidth-dx,h,orange,dx/h);
+    }
   }
   g.direction='ltr';
 }
@@ -235,41 +243,107 @@ function miniature(x,y){
 function label(str,x,y,col='#b6bbd5',align='left'){
   text(str.toUpperCase(),x,y,21,col,600,'Consolas,monospace',.09,align)
 }
-function scene(t,ids,base,duration){
-  const p=t-base;
-  const big=ids.length===1;
-  const rtl=ids[0]===1;
+const L=78, R=1130;
+const CHAPTERS=['Arabic + English','8 languages','Local files','LLM gateway','REST API'];
+function backdrop(t,c){
   fill(ink);
   // A cropped, edge-on section of the same blue extrusion.
   g.save();
   wash(1290,300,610,'#24266066');
-  const move=soft((t-2.4)/13);
+  const move=soft((t-CUTS[0])/(CUTS.at(-1)-CUTS[0]));
   sculpture(t,1838,410,648,.64-.10*move,.16,-.26,-.04,-.45+.7*move);
   g.restore();
   miniature(74,61);
-  for(let j=0;j<8;j++){
-    slab(78+j*20,636,12,13,ids.includes(j)?orange:'#343952');
-  }
-  label('8 languages',267,650,'#b2bbd8');
-  for(const [index,i] of ids.entries()){
-    const q=p-index*.095;
-    const entry=out(q/.39), exit=ease((p-duration+.345-index*.035)/.36);
-    const score=sat((p-(big ? .92 : .96)-index*.34)/(big ? .84 : 1.05));
-    const opacity=entry*(1-exit);
-    g.save();
-    g.translate(0,(1-entry)*76-exit*66);g.globalAlpha=opacity;
-    if(big){
-      const x=rtl?996:92;
-      label(samples[i].lang,x,274,orange,rtl?'right':'left');
-      example(i,rtl?87:x,428,score,909,rtl?126:85);
-    }else{
-      const y=243+index*145;
-      label(samples[i].lang,78,y-9,'#aeb8de');
-      example(i,297,y,score,710,i===2?69:53);
-    }
-    g.restore();
-  }
+  CHAPTERS.forEach((_,j)=>slab(78+j*20,636,12,13,j<=c?orange:'#343952'));
+  label(CHAPTERS[c],78+CHAPTERS.length*20+29,650,'#b2bbd8');
 }
+// Rise in after delay, then leave together just before the next cut.
+function block(p,dur,i,draw,delay=0){
+  const entry=out((p-delay-i*.095)/.39), exit=ease((p-dur+.4)/.36);
+  const alpha=entry*(1-exit);
+  if(alpha<=0)return;
+  g.save();g.translate(0,(1-entry)*76-exit*66);g.globalAlpha=alpha;draw();g.restore();
+}
+const grow=(p,at,j=0,step=.3,len=.9)=>sat((p-at-j*step)/len);
+function heading(str,p,dur){block(p,dur,0,()=>text(str,L,166,36,white,600))}
+function mono(str,x,y,size,color,weight=400){text(str,x,y,size,color,weight,'Consolas,monospace',0)}
+function command(cmd,x,y,size,p,speed=58){
+  mono('$',x,y,size,'#6f7694');
+  const n=Math.max(0,Math.min(cmd.length,Math.floor(p*speed)));
+  const shown=cmd.slice(0,n), at=x+size*1.15;
+  mono(shown,at,y,size,white);
+  const cw=g.measureText(shown).width;
+  if(n<cmd.length||(p*2.2)%2<1)fill(orange,at+cw+3,y-size*.78,size*.5,size*.95);
+}
+function sPair(p,dur){
+  const [ar,en]=story.pair;
+  heading('Arabic and English, with Gulf and Egypt ID checks',p,dur);
+  block(p,dur,1,()=>{
+    label(ar.lang,R,252,orange,'right');
+    sentence(ar,L,330,R-L,58,j=>grow(p,.95,j));
+  });
+  block(p,dur,2,()=>{
+    label(en.lang,L,442,orange);
+    sentence(en,L,520,R-L,54,j=>grow(p,1.3,j));
+  });
+}
+function sLangs(p,dur){
+  heading('Six more languages, experimental',p,dur);
+  story.langs.forEach((line,i)=>{
+    const y=236+i*66;
+    block(p,dur,i+1,()=>{
+      label(line.lang,L,y-9,'#aeb8de');
+      sentence(line,297,y,R-297,line.direction==='rtl'?50:42,()=>grow(p,.85+i*.2,0,0));
+    });
+  });
+}
+function sFile(p,dur){
+  const f=story.file, cols=[[L,100],[200,380],[620,R-620]];
+  heading('Mask local TXT, CSV and JSON files',p,dur);
+  block(p,dur,1,()=>command(f.command,L,232,23,p-.3));
+  block(p,dur,2,()=>{
+    f.header.forEach((h,c)=>label(h,cols[c][0],300,'#8f97b8'));
+    line(L,318,R,318,'#2c3254',2);
+  },.75);
+  f.rows.forEach((row,r)=>{
+    const y=374+r*66;
+    block(p,dur,3+r,()=>{
+      row.forEach((cell,c)=>sentence(cell,cols[c][0],y,cols[c][1]-24,30,j=>grow(p,1.85+r*.3+c*.12,j,.2,.8)));
+      line(L,y+24,R,y+24,'#1d2138',1.5);
+    },.75);
+  });
+  block(p,dur,5,()=>label('✓ '+f.summary,L,540,'#bce9ca'),3.1);
+}
+function sGateway(p,dur){
+  const G=story.gateway, X=330;
+  heading('LLM privacy gateway with one-time restore',p,dur);
+  const rows=[
+    ['Your app',G.user,()=>0,0,'#aeb8de'],
+    ['LLM sees',G.user,j=>grow(p,1.15,j,.3,.85),.5,'#aeb8de'],
+    ['LLM replies',G.reply,()=>0,2.25,'#aeb8de'],
+    ['Restored once',G.restored,j=>grow(p,3.0,j,.3,.85),2.8,'#bce9ca'],
+  ];
+  rows.forEach(([name,line,score,delay,col],i)=>{
+    const y=240+i*94;
+    block(p,dur,1,()=>{
+      label(name,L,y-7,col);
+      sentence(line,X,y,R-X,36,score);
+    },delay);
+  });
+}
+function sApi(p,dur){
+  const A=story.api;
+  heading('Self-hosted REST API in Docker',p,dur);
+  block(p,dur,1,()=>command(A.command,L,232,23,p-.25));
+  block(p,dur,2,()=>{mono('POST /v1/mask',L,290,22,orange,700);mono(A.request,L+210,290,22,'#b7c6ff')},.75);
+  block(p,dur,3,()=>{mono('200',L,336,22,'#bce9ca',700);mono(A.response,L+210,336,22,white)},1.05);
+  A.stats.forEach(([value,name],i)=>block(p,dur,4+i,()=>{
+    text(value,L+i*340,462,52,white,600);
+    label(name,L+i*340+2,500,'#aeb8de');
+  },1.3));
+  block(p,dur,4,()=>label('750 synthetic comments, laptop CPU · Apache-2.0',L,560,'#6f7694'),1.75);
+}
+const SCENES=[sPair,sLangs,sFile,sGateway,sApi];
 function wipe(p){
   if(p<=0||p>=1)return;
   // A single angled band carries the cut of the logomark across the screen.
@@ -279,23 +353,26 @@ function wipe(p){
   slab(l,0,W*1.38,H,orange,.45)
 }
 function draw(sec) {
-  const t=(sec%DUR+DUR)%DUR;
+  const t=(sec%DUR+DUR)%DUR, end=CUTS.at(-1);
   g.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
-  if(t<2.4||t>=15.36)hero((t<2.4?t+.64:t-15.36)/3.04);
-  else if(t<4.95)scene(t,[0],2.29,2.69);
-  else if(t<7.5)scene(t,[1],4.95,2.60);
-  else if(t<11.42)scene(t,[2,3,4],7.50,3.96);
-  else scene(t,[5,6,7],11.42,4.12);
-  for(let cut of [2.4,15.36])wipe((t-cut+.31)/.62);
+  if(t<CUTS[0]||t>=end)hero((t<CUTS[0]?t+.64:t-end)/3.04);
+  else{
+    let i=0;while(t>=CUTS[i+1])i++;
+    const base=i?CUTS[i]:CUTS[0]-.11;
+    backdrop(t,i);SCENES[i](t-base,CUTS[i+1]-base);
+  }
+  for(let cut of [CUTS[0],end])wipe((t-cut+.31)/.62);
 }
 
 const slider=document.querySelector("input"),button=document.querySelector("button");
+const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+slider.max=DUR;
 let playing=!location.search&&!matchMedia("(prefers-reduced-motion: reduce)").matches;
 let sec=0, last;
 function update(){
   draw(sec);slider.value=sec;
   button.textContent=playing?'Pause':'Play';
-  document.querySelector('output').textContent='0:'+String(Math.floor(sec)).padStart(2,'0')+' / 0:16';
+  document.querySelector('output').textContent=clock(sec)+' / '+clock(DUR);
 }
 function frame(now){
   if(playing){sec=(sec+(now-(last??now))/1000)%DUR;update()}

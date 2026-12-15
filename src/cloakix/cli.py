@@ -1,6 +1,6 @@
 """Command line interface.
 
-Commands: ``cloakix mask``, ``cloakix serve``, ``cloakix download-models``, ``cloakix entities``.
+Commands include ``cloakix mask``, ``cloakix file``, ``cloakix serve`` and ``cloakix entities``.
 """
 
 from __future__ import annotations
@@ -44,6 +44,33 @@ def _cmd_mask(args: argparse.Namespace) -> int:
         print(json.dumps(result.to_dict(), ensure_ascii=False, indent=2))
     else:
         print(result.text)
+    return 0
+
+
+def _cmd_file(args: argparse.Namespace) -> int:
+    from dataclasses import asdict
+
+    from cloakix.documents import DocumentError, FilePolicy, mask_file
+    from cloakix.gateway import Policy
+    from cloakix.masker import Masker
+
+    try:
+        fields = FilePolicy(scan=tuple(args.scan), redact=tuple(args.redact), link=args.link)
+        detector = Masker(
+            languages=_split(args.languages),
+            regions=_split(args.regions),
+            domains=_split(args.domains),
+            ner=args.ner or args.multilingual_ner,
+            multilingual_ner=args.multilingual_ner,
+        )
+        result = mask_file(args.source, args.destination, fields=fields, policy=Policy(detector))
+    except DocumentError as exc:
+        print(f"File masking failed ({exc})", file=sys.stderr)
+        return 1
+    except (ValueError, ImportError):
+        print("Invalid detector configuration", file=sys.stderr)
+        return 1
+    print(json.dumps(asdict(result)))
     return 0
 
 
@@ -99,6 +126,20 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--json", action="store_true", help="print masked text and entities as JSON")
     p.set_defaults(func=_cmd_mask)
+
+    p = sub.add_parser("file", help="mask a UTF-8 TXT, CSV, JSON or JSONL file locally")
+    p.add_argument("source")
+    p.add_argument("destination", help="new output file with the same extension")
+    p.add_argument("--scan", action="append", default=[], help="scan a CSV column or JSON pointer")
+    p.add_argument("--redact", action="append", default=[], help="remove a field in full")
+    p.add_argument("--link", action="store_true", help="link exact matches inside this file")
+    p.add_argument("--languages", default="ar,en")
+    p.add_argument("--regions", default="gcc,eg")
+    p.add_argument("--domains", default="healthcare")
+    models = p.add_mutually_exclusive_group()
+    models.add_argument("--ner", action="store_true", help="enable configured NER models")
+    models.add_argument("--multilingual-ner", action="store_true", help="use shared NER")
+    p.set_defaults(func=_cmd_file)
 
     p = sub.add_parser("serve", help="run the REST API")
     p.add_argument("--host", default="127.0.0.1")
