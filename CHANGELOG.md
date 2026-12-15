@@ -4,6 +4,22 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+- Experimental [text gateway](docs/gateway.md) with directional policies, a local
+  echo provider, authenticated HTTP routes and optional one-time restoration.
+  Encrypted SQLite storage, HTTP provider adapters and framework wrappers are opt-in.
+- Optional [placeholder preservation](docs/gateway.md#require-placeholder-preservation)
+  rejects replies that omit, duplicate or reorder placeholders before restoration.
+- A [local Ollama check](benchmarks/ollama_gateway.py) for eight language examples
+  and four multi-value cases. Ollama sampling adapts to reversible placeholders.
+  The gateway allows extra read time for local Ollama startup and masks email
+  addresses with single-label domains in prompts and replies.
+- A [Phase 2 privacy review](docs/phase-2-privacy-review.md) and regression checks
+  for internationalized email, credential labels, tenant limits, cancellation,
+  encrypted store integrity, strict JSON handling and framework state.
+
 ## [0.1.7] - 2026-10-21
 
 ### Fixed

@@ -1,6 +1,39 @@
 # Cloakix development roadmap
 
-**14 December 2026 · Phase 1 implemented · Urdu, Hindi and Roman Urdu fixes tested locally**
+## Four-phase plan
+
+Updated 15 December 2026. **Phase 1 is implemented. Phase 2 has a working
+local pilot.** Phase 3 language pilots started early. Each phase links to
+its task list and acceptance criteria.
+
+| Phase | Status | Scope and remaining work |
+|---|---|---|
+| [1. Multilingual foundation](#phase-1) | Implemented, review pending | Language routing, custom detectors, Urdu and Roman Urdu rules, Pakistan formats and offline benchmarks. Validate the experimental packs with independent reviewers. |
+| [2. Reversible masking and LLM gateway](#phase-2) | Local privacy review complete | See the [findings and fixes](docs/phase-2-privacy-review.md). Independent review and deployment checks remain open. |
+| [3. International expansion](#phase-3) | Pilot in progress | Hindi, French, German and Spanish have experimental language support. Improve standalone Hindi names, validate mixed-language text and add country-specific formats for India, the UK, the US and European countries. |
+| [4. Documents, deployment and community](#phase-4) | Planned | Start with TXT, CSV and JSON. Add Office documents, PDF redaction, OCR, batch processing, the playground and release automation. |
+
+### Phase 2 milestone
+
+Run `python examples/gateway.py` from an installed checkout to see a masked
+email round trip with the local echo provider. The [gateway guide](docs/gateway.md)
+also demonstrates authenticated HTTP sessions. The standard masking API remains
+irreversible.
+
+The [local privacy review](docs/phase-2-privacy-review.md) covers the gateway,
+session stores and local models. Before deployment, verify the remaining
+[Phase 2 checks](#phase-2) with the identity and storage owners.
+
+### Before the next release
+
+The latest offline run passed **551 tests with 97% coverage**. The
+[hosted CI run](https://github.com/good2idnan/cloakix/actions/runs/49356890982)
+could not start because of an account billing lock. The
+[release checklist](#release-checks-and-phase-1-approval) tracks clean-install
+verification, hosted CI and review of API privacy behavior. Independent language
+review on fresh examples also remains open.
+
+### Evaluation history
 
 The [six-language pilot](docs/multilingual.md) adds rules and an optional shared
 DistilBERT checkpoint for Urdu, Roman Urdu, Hindi, French, German and Spanish.
@@ -14,14 +47,10 @@ The [CPU pilot](benchmarks/REPORT.md) tested nine configurations. Expanded rules
 the existing NER models matched 36 of 39 held-out mentions. Three of 33 sensitive
 documents still leaked information. Keep Urdu and Pakistan opt-in pending review.
 
-Keep the existing masking library as the core. Start by measuring the current Arabic and
-English behavior, then add independently selectable Urdu and Pakistan packs. Compare
-multilingual models on the same inputs before choosing another dependency. Defer restoration
-and provider traffic until the service can enforce policy and tenant boundaries.
+### Original planning assumptions
 
-This plan covers four phases. The checkboxes below track work and acceptance evidence.
-The estimates and
-quality thresholds are planning proposals.
+The estimates and quality thresholds below are planning proposals. The
+[implementation checklist](#5-prioritized-implementation-checklist) tracks results.
 
 | Decision | Recommendation |
 |---|---|
@@ -313,6 +342,8 @@ completed item to a reviewed change and its test or evaluation evidence.
 - [ ] **R3** Correct privacy claims and examples, clarify optional model downloads, eliminate echoed input from validation details and validate service configuration. **M** · Requires API compatibility tests and review of error contracts.
 - [x] **R4** Maintainer approved Phase 1, including the proposed language sequence and benchmark criteria, on 14 December 2026.
 
+<a name="phase-1"></a>
+
 ### Phase 1 · Multilingual foundation
 
 **Proposed sequence.** The language priorities put Hindi in the first group, while the
@@ -348,21 +379,92 @@ With `HF_HUB_OFFLINE=1`, `python -m pytest -o addopts= --cov=cloakix -q` passed
 - [x] [Gold offsets](benchmarks/test_metrics.py), [mixed-script and combining marks](tests/test_routing.py), [expansion overlap](tests/test_packs.py) and [model windows](tests/test_ner.py) pass. [Routing limitations](docs/urdu-pakistan.md) describe ambiguity and unsupported inputs.
 - [x] The [regional sources](docs/urdu-pakistan.md) and [tests](tests/test_urdu_pakistan.py) cover formats, ambiguous inputs and IBAN checksums. A [second offline CPU run](benchmarks/results/reproduction.json) reproduced all nine profiles' detection counts. [Timing variance and missed targets](benchmarks/REPORT.md#cpu-measurements) are recorded. New language and regional coverage remains experimental.
 
+<a name="phase-2"></a>
+
 ### Phase 2 · Policy, reversible sessions and the LLM gateway
 
-- [ ] **G1** Add directional policy decisions, per-type thresholds and conservative overlap handling. Add API key, access token, password and credential detection with synthetic fixtures. **L** · Requires F1, F3 and an agreed sensitivity taxonomy.
-- [ ] **G2** Add authenticated tenant context, separate mask and restore permissions, limits, readiness and metadata-only audits. **L** · Requires G1, an identity provider interface and a deployment threat model.
-- [ ] **G3** Implement opt-in in-memory sessions with stable opaque placeholders, expiry, cleanup, quotas and purpose-bound restoration. **L** · Requires G1–G2 and security review.
-- [ ] **G4** Add optional encrypted persistence, rotation, atomic updates, isolation and deletion. **XL** · Requires G3, a storage backend, key management and a retention policy.
-- [ ] **G5** Build the optional FastAPI chat route, local mock transport, history and tool scanning, input and output checks and strict buffered streaming. **XL** · Requires G1–G2 and F6. Enable restoration only through G3 or G4.
-- [ ] **G6** Add OpenAI-compatible and self-hosted endpoints, Ollama, Anthropic and Gemini adapters behind one transport contract. **M per adapter** · Requires G5 and provider-specific fixtures for supported fields, errors and streaming.
-- [ ] **G7** Add optional LangChain and LangGraph integrations covering tool payloads, callbacks and stored conversation state. **M per integration** · Requires G5 and supported framework versions.
+**Local pilot** · See the [guide](docs/gateway.md), [gateway tests](tests/test_gateway.py)
+and [adapter tests](tests/test_gateway_adapters.py). Checked items describe the
+implemented text-only scope. Deployment checks remain open below.
 
-**Acceptance**
+- [x] **G1** Evaluate input and output rules on all overlapping detections. Apply confidence thresholds and block recognized credential patterns.
+- [x] **G2** Authenticate bearer keys, scope permissions by tenant and purpose, rate-limit requests and expose readiness and a metadata-only audit hook.
+- [x] **G3** Add opt-in in-memory sessions with stable placeholders, expiry, quotas, deletion and one-time restoration of an exact reply.
+- [x] **G4** Add an optional encrypted SQLite store with restart, transactional key rotation and stale-key checks.
+- [x] **G5** Scan text history, system messages and tool results. Buffer and check the complete reply before returning JSON or server-sent events. Reject unsupported fields.
+- [x] **G6** Exercise OpenAI-compatible, Ollama, Anthropic and Gemini text adapters with simulated HTTP responses.
+  - [x] Check real local Ollama chat with Gemma 3 4B and Llama 3.2. See the [repeatable check](docs/gateway.md#test-with-local-ollama).
+- [x] **G7** Test masked input and checked final output with a local LangChain runnable and a compiled LangGraph message graph.
 
-- [ ] The default path retains no restoration mappings. All authorized synthetic round trips recover the exact originals. Cross-tenant, wrong-session, expired, forged, replayed outside scope and unauthorized requests restore zero values.
-- [ ] A recording mock provider observes zero protected fixture values across history, retrieval, tools, retries and errors. Unsupported inputs and failed mandatory scans cause zero outbound calls. No unchecked response bytes reach clients, including values split across chunks.
-- [ ] Logs, traces and metrics contain zero synthetic sensitive markers. Expiry, deletion, key rotation, concurrency and cancellation tests pass for each enabled backend. Provider and framework conformance tests run without paid API calls.
+**Local acceptance** · On 15 December 2026 the offline suite passed 551 tests
+with 97% statement coverage on Windows with the optional integrations installed.
+
+- [x] Verify irreversible defaults and exact synthetic round trips. Deny restoration with another tenant, purpose or session, insufficient permissions, expired state, modified text or a consumed exchange.
+- [x] Check the messages received by a recording provider. Verify zero calls on blocked or unsupported input and failed input scans. Check sensitive text split across reply chunks.
+- [x] Verify concurrent one-time restoration in memory and across SQLite connections. Check expiry, deletion, tamper detection, restart, rotation and rollback on interrupted rotation.
+
+**Local Ollama baseline** · Two runs on Ollama 0.40.18 with cloud access disabled
+used one synthetic sentence each for English, Arabic, Urdu, Roman Urdu, Hindi,
+French, German and Spanish. The first run used the authenticated HTTP app and
+the second used the SDK. The same eight sentences were reused in each run.
+
+| Model | Inputs masked before forwarding | Protected value restored | Exact sentence restored |
+|---|---:|---:|---:|
+| `gemma3:4b` | 16/16 | 16/16 | 14/16 |
+| `llama3.2:latest` | 16/16 | 15/16 | 14/16 |
+
+One English reply lacked a restorable value. Three replies changed surrounding
+text in Arabic, French or German. These are copy checks on a small fixture set.
+They do not establish general detection accuracy or faithful transcription.
+The HTTP run also verified blocked credentials and denied repeat restoration.
+
+Two issues surfaced during live testing. A cold model exceeded the 20-second
+read timeout. Loopback Ollama now allows 120 seconds. Gemma generated a
+single-label mailbox that the gateway initially missed. After the fix, both
+models generated single-label and dotted email addresses in separate probes
+and the gateway redacted all four outputs.
+
+**Placeholder preservation follow-up** · 15 December 2026
+
+- [x] **G5** Add [opt-in preservation](docs/gateway.md#require-placeholder-preservation) to the SDK and HTTP API. Verify the ordered token sequence of the final user message before issuing an exchange. Reject omissions, substitutions, duplicates, reordered tokens and tokens taken from history. Test repeated values, output redaction and buffered streaming.
+- [x] **G6** Keep opaque tokens. Use zero temperature and a neutral repetition penalty for Ollama requests containing those tokens. Check that other providers and requests without placeholders retain their defaults.
+- [x] **G5–G6** Retest both installed models through the authenticated HTTP app and the SDK. Verify masked input before forwarding, one-time restoration and refusal of HTTP replay. Expand the [reproducible SDK check](benchmarks/ollama_gateway.py) with four multi-value cases.
+
+Each model ran the same 12 synthetic copy requests twice, once per interface,
+on local Ollama 0.40.18 with cloud disabled. The eight baseline sentences
+were followed by an address pair, a repeated address, mixed Urdu and English
+text, and a list of four addresses.
+
+| Model | Inputs masked | All values restored | Placeholder occurrences restored | Exact copies |
+|---|---:|---:|---:|---:|
+| `gemma3:4b` | 24/24 | 24/24 | 40/40 | 24/24 |
+| `llama3.2:latest` | 24/24 | 24/24 | 40/40 | 22/24 |
+
+Both models copied all eight baseline sentences exactly on both runs.
+Llama changed surrounding text in the four-address list on both runs.
+All four addresses remained in order. These results cover the tested
+examples only. Preservation checks do not guarantee verbatim transcription.
+
+**Local privacy and security review** · 15 December 2026
+
+The [review report](docs/phase-2-privacy-review.md) records the trust boundaries,
+findings, fixes, tests and residual risks. The [29 new checks](tests/test_gateway_privacy.py)
+passed locally with the optional dependencies installed.
+
+- [x] **G1** Check internationalized email spans and translated credential labels in both directions. Confirm that detector errors return fixed codes.
+- [x] **G2–G3** Check key replacement, tenant and purpose isolation, concurrent quotas, session revocation during scanning, in-flight cancellation and disconnect notification.
+- [x] **G4** Verify storage initialization, missing key metadata, tamper rejection, deletion, expiry, rotation and rollback on interrupted rotation.
+- [x] **G5–G6** Reject ambiguous JSON and unsupported bodies. Check a 63-message edit and repeat the local model runs. All 86 protected occurrences were restored across 54 requests. Llama altered one list's surrounding text. Twelve credential checks stopped before forwarding.
+- [x] **G7** Inspect local callbacks and saved graph state with synthetic retrieval, history and tool results. Check captured error logs and audit fields. Add a CI job with optional integrations and simulated providers.
+
+**Before deployment**
+
+- [ ] **G1–G3** Obtain an independent threat model and sensitivity review. Verify identity lifecycle, transport security, deployment-wide quotas and proxy disconnects in staging.
+- [ ] **G4** Verify key custody, retention, backups, rollback protection and deletion with the deployment storage owner.
+- [ ] **G5–G6** Validate real target provider versions and longer editing workflows using synthetic data. Keep structured tool calls, native upstream streaming and automatic retries disabled until their privacy tests pass.
+- [ ] **G7** Review intermediate model output, tool execution, checkpoints and callbacks in the intended application. Verify deployment logs, traces and metrics contain no synthetic sensitive markers.
+
+<a name="phase-3"></a>
 
 ### Phase 3 · International expansion
 
@@ -393,6 +495,8 @@ selection and country-specific identifier validation have independent checklists
 - [ ] Each supported language and mixed-language cohort has independent precision, recall, leakage and cost results. Existing Arabic and English profiles pass the frozen regression limits. Publish unresolved gaps by language and entity.
 - [ ] Optimized models pass the same quality and offset tests as reference builds. Report memory, speed and any quality change for each supported device.
 
+<a name="phase-4"></a>
+
 ### Phase 4 · Documents, deployment and community
 
 - [ ] **D1** Add streaming TXT and CSV, selected columns, sensitive fields and nested JSON paths. Use explicit field policies before free-text detection. **L** · Requires G1, a file policy schema and bounded I/O.
@@ -412,6 +516,5 @@ selection and country-specific identifier validation have independent checklists
 ## 6. Approval checkpoint
 
 The maintainer approved **Phase 1, F1–F7** with the proposed language sequence.
-Start with the baseline report and test corpus. The first feature release targets
-independently configurable Urdu and Pakistan support. The benchmark will inform the model
-decision. Gateway deployment, storage and publishing belong to later phases.
+The maintainer requested Phase 2 implementation. The [four-phase plan](#four-phase-plan)
+tracks the local pilot. External provider use and deployment remain pending.

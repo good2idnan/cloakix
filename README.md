@@ -21,7 +21,7 @@
 
 [Full HD demo (MP4, 16 seconds)](https://raw.githubusercontent.com/good2idnan/cloakix/main/docs/assets/demo.mp4)
 
-[Quick start](#quick-start) · [What it detects](#what-it-detects) · [Under the hood](#under-the-hood) · [REST API](docs/api.md) · [Docs](docs/usage.md) · [Roadmap](DEVELOPMENT_ROADMAP.md)
+[Quick start](#quick-start) · [What it detects](#what-it-detects) · [Under the hood](#under-the-hood) · [REST API](docs/api.md) · [Docs](docs/usage.md) · [Four-phase plan](DEVELOPMENT_ROADMAP.md#four-phase-plan)
 
 </div>
 
@@ -158,6 +158,7 @@ Results on synthetic data are a starting point. Always evaluate on a sample of y
 |---|---|
 | [Usage](docs/usage.md) | Options, operators, known values, CLI, offline models |
 | [REST API](docs/api.md) | Endpoints, Docker, configuration |
+| [Experimental privacy gateway](docs/gateway.md) | Try local chat with masked messages and optional one-time restoration |
 | [Supported identifiers](docs/entities.md) | Every type and its validation rule |
 | [How it works](docs/how-it-works.md) | Normalization, scoring, merging |
 | [Extending](docs/extending.md) | Add a country, language or industry in one file |

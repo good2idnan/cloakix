@@ -302,6 +302,27 @@ class Masker:
         learned: list[Detection],
         known: KnownValues | None = None,
     ) -> list[Entity]:
+        projected = self._candidates(norm, data, learned, known)
+        return [
+            Entity(d.type, d.start, d.end, d.score, d.recognizer)
+            for d in resolve(projected, norm.original, self._ranks)
+        ]
+
+    def _policy_candidates(self, text: str) -> list[Detection]:
+        """All original-offset evidence, before SDK filters or overlap precedence."""
+        norm, data = self._prepare(text, None)
+        learned = [d for model in self._ner for d in model.analyze(data)]
+        return self._candidates(norm, data, learned, None, policy=True)
+
+    def _candidates(
+        self,
+        norm: NormalizedText,
+        data: AnalysisInput,
+        learned: list[Detection],
+        known: KnownValues | None,
+        *,
+        policy: bool = False,
+    ) -> list[Detection]:
         recognizers = list(self._recognizers)
         if known:
             recognizers.append(KnownValuesRecognizer(known))
@@ -309,8 +330,11 @@ class Masker:
             d
             for r in recognizers
             for d in r.analyze(data)
-            if d.score >= self.score_threshold
-            and (d.type in self.entities or d.recognizer == KnownValuesRecognizer.name)
+            if policy
+            or (
+                d.score >= self.score_threshold
+                and (d.type in self.entities or d.recognizer == KnownValuesRecognizer.name)
+            )
         ]
         # A shared model may classify the subject of a verb as a place. Only
         # prefer the grammar rule for identical spans that will still be masked.
@@ -322,10 +346,15 @@ class Masker:
         detections.extend(
             d
             for d in learned
-            if d.score >= self.score_threshold
-            and d.type in self.entities
-            and not (
-                d.type == "LOCATION" and d.recognizer == "ner_mul" and (d.start, d.end) in subjects
+            if policy
+            or (
+                d.score >= self.score_threshold
+                and d.type in self.entities
+                and not (
+                    d.type == "LOCATION"
+                    and d.recognizer == "ner_mul"
+                    and (d.start, d.end) in subjects
+                )
             )
         )
         for recognizer in self._custom:
@@ -336,16 +365,12 @@ class Masker:
                     or not 0 <= d.score <= 1
                 ):
                     raise ValueError("Invalid custom detection")
-                if d.type in self.entities and d.score >= self.score_threshold:
+                if policy or (d.type in self.entities and d.score >= self.score_threshold):
                     detections.append(d)
         # Different normalized spans can project onto one original character (e.g. ﬃ).
-        projected = [
+        return [
             Detection(d.type, *norm.to_original(d.start, d.end), d.score, d.recognizer)
             for d in detections
-        ]
-        return [
-            Entity(d.type, d.start, d.end, d.score, d.recognizer)
-            for d in resolve(projected, norm.original, self._ranks)
         ]
 
     def mask(

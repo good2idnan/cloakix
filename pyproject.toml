@@ -37,7 +37,10 @@ dependencies = []
 
 [project.optional-dependencies]
 ner = ["transformers>=4.44", "torch>=2.6"]
-api = ["fastapi>=0.110", "uvicorn>=0.29"]
+api = ["fastapi>=0.110", "pydantic>=2", "uvicorn>=0.29"]
+vault = ["cryptography>=43"]
+providers = ["httpx>=0.27"]
+frameworks = ["langchain-core>=1,<2", "langgraph>=1,<2"]
 all = ["cloakix[ner,api]"]
 dev = [
   "cloakix[api]",

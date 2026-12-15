@@ -1,5 +1,8 @@
 # REST API
 
+For chat and reversible sessions, run the separate [experimental gateway](gateway.md).
+The standard masking server does not expose session or restoration routes.
+
 ## Run
 
 ```bash
