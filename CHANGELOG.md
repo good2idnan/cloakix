@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+- Optional [Excel, Word and PDF copies](docs/documents.md) with local English
+  OCR for simple scans. Unsupported structures can cause a file to be rejected.
+- `cloakix batch` for bounded directory processing with aggregate reporting.
+- A [loopback playground](docs/phase-4-validation.md#local-playground) with
+  local rules and eight synthetic language examples.
+- Offline release rehearsal, package inventory and document CI checks.
+
 ## [0.2.0] - 2026-12-16
 
 ### Added

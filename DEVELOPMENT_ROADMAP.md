@@ -2,8 +2,8 @@
 
 ## Four-phase plan
 
-Updated 15 December 2026. **Phase 2 is on GitHub. Phase 4 has started with
-local file masking.** Phase 3 language pilots continue separately. Each phase
+Updated 16 December 2026. **Phase 4 document and playground pilots pass
+locally. Release verification remains open.** Phase 3 language pilots continue separately. Each phase
 links to its task list and acceptance criteria.
 
 | Phase | Status | Scope and remaining work |
@@ -11,14 +11,15 @@ links to its task list and acceptance criteria.
 | [1. Multilingual foundation](#phase-1) | Implemented, review pending | Language routing, custom detectors, Urdu and Roman Urdu rules, Pakistan formats and offline benchmarks. Validate the experimental packs with independent reviewers. |
 | [2. Reversible masking and LLM gateway](#phase-2) | Local privacy review complete | See the [findings and fixes](docs/phase-2-privacy-review.md). Independent review and deployment checks remain open. |
 | [3. International expansion](#phase-3) | Pilot in progress | Hindi, French, German and Spanish have experimental language support. Improve standalone Hindi names, validate mixed-language text and add country-specific formats for India, the UK, the US and European countries. |
-| [4. Documents, deployment and community](#phase-4) | D1 verified locally | [TXT, CSV, JSON and JSON Lines](docs/documents.md) are available in the local SDK and CLI. Excel and DOCX are next. PDF, OCR, batch processing, the playground and release automation remain open. |
+| [4. Documents, deployment and community](#phase-4) | Local pilots verified | [Seven file formats and batch jobs](docs/documents.md), [playground and release rehearsal](docs/phase-4-validation.md). Resolve scan findings, verify hosted CI and test publishing on a staging index. |
 
 ### Phase 4 milestone
 
 Use `cloakix file visits.csv masked.csv --redact account --scan notes` on a
 synthetic CSV. This removes the entire account field and detects identifiers in
 notes. Other columns pass through. Follow the [file guide](docs/documents.md)
-for nested paths, streaming limits and the memory benchmark.
+for nested paths, Office copies, PDF limits, English OCR and the memory benchmark.
+Run `cloakix playground` with the API extra to try the eight language examples.
 
 ### Phase 2 milestone
 
@@ -36,7 +37,8 @@ session stores and local models. Before deployment, verify the remaining
 
 ### Before the next release
 
-The latest offline run passed **585 tests with 97% coverage**. The
+The [Phase 4 offline run](docs/phase-4-validation.md) passed **678 tests with
+95% coverage**. One known rare Arabic name remains an expected failure. The
 [Phase 2 hosted CI run](https://github.com/good2idnan/cloakix/actions/runs/49527429733)
 could not start because of an account billing lock. The
 [release checklist](#release-checks-and-phase-1-approval) tracks clean-install
@@ -514,24 +516,35 @@ selection and country-specific identifier validation have independent checklists
   - [x] Apply explicit whole-field redaction and selected free-text scans. Preserve unselected cells, field order and Unicode.
   - [x] Add bounded JSON, nested field selectors, array wildcards, escaped keys and streaming JSON Lines.
   - [x] Verify optional file-local pseudonyms across records, strict input policies, cancellation and refusal to overwrite existing files.
-- [ ] **D2** Add optional Excel and DOCX readers and writers. Cover hidden sheets, formulas and cached values, headers, comments, tracked changes and metadata. **L per format** · Requires D1, parser license review and round-trip fixtures.
-- [ ] **D3** Add PDF text extraction and actual content redaction with independent extraction and visual verification. Inventory metadata, attachments and image layers. **XL** · Requires D1, a reviewed PDF library and a declared supported subset. OCR is a separate **XL** option.
-- [ ] **D4** Complete bounded batch execution and deployment guidance. **L** · Requires F6, G2 and D1.
+- [x] **D2** Add optional [Office value copies](src/cloakix/documents/office.py) for the supported XLSX and DOCX subset. [Round-trip tests](tests/test_office.py) reopen output and inspect ZIP parts.
+  - [x] Scan hidden sheets. Replace formulas and cached results. Retain safe literal strings and remove links, comments, headers and source properties from workbooks.
+  - [x] Join split Word runs, scan paragraphs, simple tables, headers, footers and inserted text. Discard deletions, comments and original metadata. Reject embedded media and unsupported layouts.
+- [x] **D3** Add [text-only PDF reconstruction](src/cloakix/documents/pdf.py) for simple Latin text pages. Inventory metadata, attachments and image objects. [Reopen, extract and compare rendered pixels](tests/test_pdf.py). Refuse annotations, attachments and unsupported layouts.
+  - [x] Keep scans disabled by default. Test opt-in local Tesseract English OCR on a single-image page and visually inspect the reconstructed output.
+  - [ ] Evaluate other OCR languages and complex layouts on separate reviewed fixtures.
+- [x] **D4** Complete bounded batch execution and deployment guidance.
   - [x] Add single-file cancellation, atomic publication and aggregate counts without input text or paths.
-  - [ ] Implement multi-file scheduling, backpressure, safe retries, batch metrics and deployment guidance.
-- [ ] **D5** Package the existing sibling playground after code and license review. Use loopback defaults, synthetic examples, local assets and no retained input. **M** · Requires F3 and G1.
-- [ ] **D6** Build and install wheel and source archives in clean environments, scan dependencies and images, generate an inventory of shipped components and test signed or trusted releases against a staging index. **L** · Requires R2, approved publishing identity and artifact review.
-- [ ] **D7** Publish reproducible aggregate reports, API examples, architecture diagrams and extension recipes. Update the README, contribution guide, security policy and changelog for each supported release. **M** · Requires verified reports and package tests.
+  - [x] [Bounded directory jobs](src/cloakix/documents/batch.py) and CLI with per-worker backpressure, bounded I/O retries, cancellation and aggregate counts. [Tests](tests/test_document_batch.py) verify partial success and no overwrite.
+  - [x] Document [operating limits and deployment guidance](docs/documents.md#directory-jobs).
+- [x] **D5** Ship a [loopback playground](src/cloakix/playground) with local assets and synthetic examples. The sibling project lacked a separate license, so the packaged UI is a fresh implementation. Checked desktop and mobile layouts, all eight examples and clearing input.
+- [ ] **D6** Verify the release with R2, an approved publishing identity and artifact review.
+  - [x] [Build and install](scripts/check_release.py) a wheel and the wheel rebuilt from the source archive in separate clean environments. Compare contents, record hashes and license metadata and exercise a disposable local signature.
+  - [x] Audit dependencies and scan the local Docker image. Record [findings and scope](docs/phase-4-validation.md#release-checks).
+  - [x] Add [document CI](.github/workflows/ci.yml) and a [manual offline model and image check](.github/workflows/release-checks.yml).
+  - [ ] Review 48 advisory matches in the universal Python resolution and 197 Debian image findings, including 49 rated high. The Python 3.12 runtime profile without optional frameworks and the rebuilt image's Python packages had zero matches in their respective scans.
+  - [ ] Verify hosted runners, approve the inventory and test a trusted or signed release on a staging index.
+- [x] **D7** Add [reproduction steps, architecture, examples and extension guidance](docs/phase-4-validation.md). Update README, contribution guide, security policy and unreleased changelog. Public release remains gated by D6.
 
 **Acceptance**
 
-- [x] The [34 document tests](tests/test_documents.py) cover unselected values, row order, types, Unicode, quoted newlines, nested arrays, consistency and failure handling. The [CSV memory check](benchmarks/document_memory.py) verified 512 and 8,192 rows. The larger 33,870,612-byte source used 221,758 peak traced Python bytes on Windows with rules only. See [measurement limits](docs/documents.md#reproduce-the-checks).
-- [ ] Reopen each supported output and inspect hidden content, metadata and extracted text for synthetic markers. Verify actual removal in PDFs. Strict mode rejects unsupported scans, images, embedded objects and layouts without publishing a partial result.
-- [ ] A clean installation runs offline using prepared assets. CI passes on supported platforms, scans have reviewed outcomes, and the release inventory includes licenses and versions. A contributor can run the playground and add an example pack from the published guide.
+- [x] The [34 core file tests](tests/test_documents.py) cover unselected values, row order, types, Unicode, quoted newlines, nested arrays, consistency and failure handling. The [CSV memory check](benchmarks/document_memory.py) verified 512 and 8,192 rows. The larger 33,870,612-byte source used 221,701 peak traced Python bytes on Windows with rules only. See [measurement limits](docs/documents.md#reproduce-the-checks).
+- [x] Reopen the supported fixture outputs and inspect hidden content, metadata and extracted text for synthetic markers. Verify removal in PDFs using rendered pixels. Reject unsupported scans, images, embedded objects and layouts covered by these fixtures without publishing a partial result.
+- [x] Verify a clean offline installation with prepared assets. Run all 57 file and playground tests against the installed wheel. Try the packaged playground and the custom pack recipe.
+- [ ] CI passes on supported platforms, scans have reviewed outcomes, and the release inventory includes approved licenses and versions.
 
 ## 6. Approval checkpoint
 
 The maintainer approved **Phase 1, F1–F7** with the proposed language sequence.
 The maintainer approved the Phase 2 push and requested a Phase 4 start.
-The [four-phase plan](#four-phase-plan) tracks local D1 progress. External
+The [four-phase plan](#four-phase-plan) tracks Phase 4 progress. External
 provider use and production deployment remain pending.

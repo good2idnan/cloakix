@@ -1,0 +1,170 @@
+# Phase 4 local verification
+
+16 December 2026 · Windows, Python 3.12.11, CPU · Unreleased work based on
+`f156d19`. The checkout still reports version 0.2.0. These checks use synthetic
+inputs. They do not establish detection accuracy on customer documents.
+
+## Local playground
+
+From the checkout, install `python -m pip install -e ".[api]"`, run
+`cloakix playground` and open [127.0.0.1:8077](http://127.0.0.1:8077).
+Use `--port` to select a different local port. Pick an example, choose
+redaction, numbered tags or types, and press **Mask text** or **Ctrl+Enter**.
+
+The UI uses local assets and rules for Arabic, English, Urdu, Roman Urdu,
+Hindi, French, German and Spanish. Urdu and Roman Urdu share the `ur` code.
+The app accepts up to 20,000 characters. It returns masked text and counts.
+It has no history, external endpoint setting or persistent browser store.
+Avoid real personal data. Undetected text can remain in the result. **Clear**
+removes the current input and result. Clipboard copies are outside the app.
+
+The sibling UI had no separate license file. The packaged implementation
+uses this repository's mark and new UI code. Browser checks covered desktop
+and phone layouts, all eight examples, clearing input and keyboard masking.
+The test observed only loopback requests.
+
+## Data flow
+
+```mermaid
+flowchart LR
+    Input[Local file or bounded batch] --> Reader[Format reader]
+    Reader --> Policy[Local gateway input policy]
+    Policy -->|Block| Stop[Withhold this file]
+    Policy -->|Mask| Copy[New document or filtered records]
+    Copy --> Verify[Format checks and cancellation]
+    Verify --> Publish[Publish to a new path]
+    Browser[Loopback browser] --> App[Playground rules]
+    App --> Display[Masked text and counts]
+```
+
+See the [file and batch SDK](documents.md#python) for using custom policies,
+the [REST API](api.md) for text endpoints and the [pack recipe](custom-packs.md)
+for adding a staff badge detector. The staff badge example also works in files.
+After building `masker` from that recipe, run the following in a private,
+empty test directory.
+
+```python
+from pathlib import Path
+from cloakix.documents import mask_file
+from cloakix.gateway import Policy
+
+Path("badge.txt").write_text("badge B1234", encoding="utf8")
+mask_file("badge.txt", "copy.txt", policy=Policy(masker))
+assert Path("copy.txt").read_text(encoding="utf8") == "badge [REDACTED]"
+```
+
+For a local API example, start the playground and send synthetic text.
+
+```sh
+curl http://127.0.0.1:8077/api/mask -H "Content-Type: application/json" \
+  -d '{"text":"Email nora@example.org","operator":"redact"}'
+```
+
+Expected result is `{"masked_text":"Email [REDACTED]","counts":{"EMAIL":1}}`.
+Use the regular REST service for applications. Its response contract differs.
+
+## Reproduce the checks
+
+Use Python 3.12, Node.js and local Tesseract with English data. Install
+the following in a fresh environment. Provision the optional models before
+disconnecting. The two model commands need access to the model host on
+first use.
+
+```sh
+python -m pip install -e ".[dev,office,pdf,ner,providers,vault,frameworks]" hatchling uv
+cloakix download-models
+cloakix download-models --languages ur,hi,fr,de,es --multilingual-ner
+```
+
+Set `HF_HUB_OFFLINE=1`, `HF_HUB_DISABLE_TELEMETRY=1`, `LANGSMITH_TRACING=false`
+and `LANGCHAIN_TRACING_V2=false` before the offline run.
+
+```sh
+python -m pytest -o addopts= --cov=cloakix -q
+python -m benchmarks.document_memory
+ruff check .
+ruff format --check .
+mypy
+node --check src/cloakix/playground/static/app.js
+python scripts/check_release.py
+```
+
+| Check | Local result |
+|---|---|
+| Full suite including cached models | 678 passed, one expected failure for the rare Arabic name يقين, 95% statement coverage |
+| Core file tests | 34 passed |
+| Office, PDF and batch | 13 passed, including local English OCR, ZIP part inspection, PDF extraction and rendered pixel comparisons |
+| Playground | 10 passed |
+| CSV memory | 8,192 records, 33,870,612 input bytes and 221,701 peak traced bytes after warmup. See [limits](documents.md#reproduce-the-checks). |
+| Packaging | Clean offline installs from the wheel and a wheel rebuilt from the source distribution |
+| Prepared optional dependencies | The installed wheel passed all 57 document and playground tests offline in a fresh environment. Starlette warned about future removal of the test client's httpx backend. |
+| Offline container | Both pinned models masked synthetic names with networking disabled. The API initialized. |
+
+The file and playground rows are subsets of the full suite. Optional
+tests skip when a required library or OCR executable is missing. For the
+wheel check, prepare a local package cache with the Office, PDF, API and
+test dependencies. In a new virtual environment install the local wheel
+with those extras, `httpx` and `pytest` using `uv pip install --offline`.
+Run `python -I -m pytest -q tests/test_documents.py tests/test_document_batch.py tests/test_office.py tests/test_pdf.py tests/test_playground.py`
+to exercise the installed package.
+
+## Release checks
+
+[The rehearsal](../scripts/check_release.py) builds the wheel and source
+archive, signs their digests with a disposable Ed25519 key, rereads the
+staged artifacts, compares all files in both wheels and checks license
+metadata. Two separate virtual environments install from local directories
+with hash checks and no package index. Smoke checks use isolated Python to
+exercise rules, file masking and packaged UI assets. Inspect
+`dist/rehearsal/inventory.json` for the artifact digests, package version,
+license files, dependency requirements and wheel contents. The local
+signature establishes no publisher identity. Never publish the rehearsal
+directory.
+
+The [manual workflow](../.github/workflows/release-checks.yml) audits the
+full dependency graph, builds the API image and checks it offline. It does
+not push an image or distribute packages. Local scan results are time-bound.
+
+- The universal `uv audit` resolution matched 48 advisories across 158 packages.
+  44 involved `filelock` 4.1.0 in the Python 3.10 resolution. Four involved
+  `orjson` 3.13.0 from the optional framework stack, with no fixed version
+  listed by the scanner. Keep these profiles under review.
+- A separate resolution with `requires-python = "==3.12.*"` in a temporary
+  copy of `pyproject.toml` and `uv audit --no-extra frameworks --no-extra dev`
+  found zero matches across 81 packages. It selected Pillow 13.0.0 and
+  filelock 4.6.1. The PDF extra requires Python 3.11+. Resolution may change
+  as new versions become available.
+- The first Trivy scan identified 60 Debian package findings with available
+  fixes and three associated with a bundled setuptools entry. The updated
+  image applies available Debian upgrades and removes pip after installation.
+- The offline Trivy 0.77.0 rescan of image `f7676efa8375` found zero Python
+  package findings. Debian findings fell from 257 to 197 across 87 packages.
+  Of the remaining findings, 49 were high, 60 medium, 68 low and 20 unknown.
+  No fixed version was listed for these entries. Counts are package matches,
+  not unique vulnerabilities. The high-severity image check remains open.
+
+Hosted CI, independent review of remaining advisories and a signed or trusted
+staging-index test remain open. Before release, choose a new version, approve
+the artifacts and publishing identity, run the hosted checks and verify a
+clean install from the staging index. No release was uploaded.
+
+## Component review
+
+The wheel includes Cloakix code, local UI assets and the vocabulary described
+in [NOTICE](../NOTICE). Models and third-party Python packages are separate.
+The default API image includes the two models whose licenses ship in
+[licenses](../licenses). The pinned revisions are recorded in
+[Arabic](../src/cloakix/languages/ar.py) and [English](../src/cloakix/languages/en.py).
+The shared multilingual model is a separate opt-in download.
+
+| Local optional component | Version | License metadata reviewed |
+|---|---|---|
+| [openpyxl](https://openpyxl.readthedocs.io/en/stable/tutorial.html), python-docx | 3.1.5, 1.2.0 | MIT |
+| defusedxml, lxml | 0.7.1, 6.2.1 | PSFL, BSD-3-Clause |
+| [pypdf](https://pypdf.readthedocs.io/en/stable/user/extract-text.html), ReportLab | 7.4.0, 5.1.3 | BSD-3-Clause, BSD |
+| [pypdfium2](https://pypdfium2.readthedocs.io/en/stable/python_api.html) | 5.15.2 | BSD-3-Clause, Apache-2.0 and bundled dependency notices |
+| Pillow | 13.0.0 | MIT-CMU |
+
+[Local Tesseract](https://tesseract-ocr.github.io/tessdoc/Command-Line-Usage.html)
+and its language data are installed separately. Review native binaries,
+language data and their notices before redistributing any optional bundle.

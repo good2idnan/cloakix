@@ -19,6 +19,15 @@ as above. Replace real values with fictitious ones that have the same format.
 
 ## Using Cloakix safely
 
+- See [document limits](docs/documents.md) before processing files. Keep inputs,
+  outputs and temporary files private. Batch filenames are preserved. Review
+  hidden sheets, unselected fields and OCR transcriptions before sharing.
+- Process untrusted documents in isolated, resource-limited workers with current
+  libraries and a trusted executable search path. Keep network access disabled
+  after provisioning models and local OCR. Check for abandoned temporary files.
+- Keep the playground on loopback. Use synthetic input. The browser, extensions
+  and clipboard can retain text outside the application's control.
+
 - Cloakix reduces the risk of exposing identifiers. It does **not** guarantee that every
   identifier is found. For high-risk releases, add human review.
 - Masked text that you can link back to a person (for example with the `hash` operator and
