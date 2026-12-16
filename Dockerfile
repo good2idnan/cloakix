@@ -1,7 +1,12 @@
 # Cloakix REST API with Arabic + English NER models baked in (runs offline).
 #   docker build -t cloakix .
-#   docker run -p 8000:8000 cloakix
+#   docker run -p 127.0.0.1:8000:8000 cloakix
 FROM python:3.12-slim
+
+# Apply available base-image fixes without shipping the apt package lists.
+RUN --mount=type=cache,target=/var/lib/apt/lists,sharing=locked \
+    apt-get update -o APT::Update::Error-Mode=any \
+ && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y --no-install-recommends
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -15,9 +20,13 @@ COPY licenses ./licenses
 COPY src ./src
 
 # CPU-only PyTorch keeps the image small. Models are downloaded at build time.
-RUN pip install torch --index-url https://download.pytorch.org/whl/cpu \
+# The offline service does not need pip or its vendored build tools.
+RUN pip install --upgrade pip setuptools "filelock>=4.3" \
+ && pip install torch --index-url https://download.pytorch.org/whl/cpu \
  && pip install ".[api,ner]" \
+ && pip check \
  && cloakix download-models \
+ && python -m pip uninstall -y pip \
  && useradd --system --uid 10001 cloakix
 
 ENV HF_HUB_OFFLINE=1

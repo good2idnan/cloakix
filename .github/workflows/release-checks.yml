@@ -1,0 +1,44 @@
+name: Offline image and dependency checks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install uv
+      - name: Check all supported interpreters and extras
+        run: uv audit
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SCANNER: aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --pull -t cloakix:check .
+      - name: Exercise the baked-in models without network access
+        run: |
+          docker run --rm --network none -i --entrypoint python cloakix:check - <<'PY'
+          from cloakix import Masker
+          masker = Masker()
+          for sample in ("My name is Daniel Brooks.", "المريض أحمد محمد يحتاج موعدا."):
+              assert "<PERSON_" in masker.mask(sample).text
+          PY
+      - name: Scan the exported image locally
+        run: |
+          docker image save -o "$RUNNER_TEMP/image.tar" cloakix:check
+          docker run --rm -v trivy-cache:/root/.cache "$SCANNER" image --download-db-only
+          docker run --rm --network none -v trivy-cache:/root/.cache \
+            --mount "type=bind,source=$RUNNER_TEMP/image.tar,target=/image.tar,readonly" \
+            "$SCANNER" image --offline-scan --skip-db-update --skip-java-db-update \
+            --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --input /image.tar

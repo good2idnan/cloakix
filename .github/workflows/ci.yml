@@ -18,9 +18,26 @@ jobs:
           python-version: "3.12"
       - run: pip install -e ".[dev]"
       - run: ruff check .
-      - run: ruff check --select S src/cloakix/gateway src/cloakix/api/gateway.py src/cloakix/documents
+      - run: ruff check --select S src/cloakix/gateway src/cloakix/api/gateway.py src/cloakix/documents src/cloakix/playground
       - run: ruff format --check .
       - run: mypy
+
+  documents:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y tesseract-ocr tesseract-ocr-eng
+      - run: pip install -e ".[dev,office,pdf,vault]" hatchling uv
+      - run: python -m pytest -q tests/test_documents.py tests/test_document_batch.py tests/test_office.py tests/test_pdf.py tests/test_playground.py
+      - run: node --check src/cloakix/playground/static/app.js
+      - run: python scripts/check_release.py
 
   gateway:
     runs-on: ubuntu-latest
