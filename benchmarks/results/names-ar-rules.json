@@ -1,0 +1,18 @@
+{
+  "totals": {
+    "names": 79,
+    "sentences": 146,
+    "hidden": 65,
+    "missed": 14
+  },
+  "recognizers": {
+    "person_title_ar": {
+      "predicted": 68,
+      "right": 68,
+      "wrong": 0,
+      "precision": 1.0,
+      "names found": 65,
+      "recall": 0.823
+    }
+  }
+}

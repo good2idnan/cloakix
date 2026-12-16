@@ -125,7 +125,7 @@ or stable keyed hashes. See the [usage guide](docs/usage.md).
 
 | Category | Identifiers |
 |---|---|
-| **People** | Names in Arabic and English, with or without titles · Urdu, Roman Urdu, Hindi, French, German and Spanish (opt-in) |
+| **People** | Names in Arabic and English, with or without titles · royal and public figures as their own type · Urdu, Roman Urdu, Hindi, French, German and Spanish (opt-in) |
 | **Contact** | Phone numbers (GCC, Egypt, Pakistan opt-in, international), email, URL, social handles, IP addresses |
 | **Government IDs** | Saudi ID and Iqama · Emirates ID · Qatar QID · Kuwait Civil ID · Bahrain CPR · Oman Civil No. · Egyptian National ID · Pakistan CNIC and NICOP (opt-in) · passports |
 | **Financial** | Payment cards (Luhn) · IBAN (mod-97) · bank accounts · reference/order numbers |
@@ -153,7 +153,7 @@ Cloakix combines **rules** and **AI models**:
 | REST API | FastAPI · Uvicorn | `[api]` |
 
 Without the models, Cloakix still runs on rules alone. Names are then found only after titles
-such as `الدكتور` or `Dr.`. [How it works →](docs/how-it-works.md)
+such as `الدكتور` or `Dr.`, after relatives and staff (`ابني`, `موظف`) and in sign-offs. [How it works →](docs/how-it-works.md)
 
 ## Performance
 

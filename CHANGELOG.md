@@ -4,7 +4,7 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## [0.2.0] - 2026-12-16
 
 ### Added
 - [Local file masking](docs/documents.md) through `cloakix file` and
@@ -22,12 +22,40 @@ uses [Semantic Versioning](https://semver.org/).
 - A [Phase 2 privacy review](docs/phase-2-privacy-review.md) and regression checks
   for internationalized email, credential labels, tenant limits, cancellation,
   encrypted store integrity, strict JSON handling and framework state.
+- New entity type `PUBLIC_FIGURE` for a name after a royal title (`ولي العهد الأمير …`,
+  `الملك …`, `سمو …`). It is masked by default; add it to `keep` to leave it.
+- Arabic names after job nouns (`موظف`, `الأخصائية`, `المشرفة`, `الصيدلي`, `الأخت`),
+  names joined by `و` or `او`, a given name before a department (`… في قسم الأشعة`) and
+  sign-offs at the end of a text (`اخوكم من … الاسم`, `المريض من جدة …`).
+- A lower-case Latin name inside Arabic text (`lina saleh`) is checked by the English model
+  with capital letters added. It must score 0.9 or more and contain no dictionary word.
+- [Arabic name benchmark](benchmarks/NAMES_AR.md): 146 synthetic sentences with
+  per-recognizer precision and recall, and regression tests for each reported case.
 
 ### Changed
 - The README demo now shows the whole project: Arabic and English, six opt-in
   languages, file masking, the gateway and the REST API. `scripts/render_demo.py`
   builds it from real Cloakix output. The README lists the opt-in packs, the
   shared model and the benchmarks.
+- Arabic name rules now give a score that shows the evidence: `0.85` for a known given name,
+  `0.7` for a name that is also a word (`منير`) or a longer unknown name, `0.55` for one
+  unknown word after a title. Before, every title match scored `0.65`.
+- Relatives (`ابني`, `زوجتي`, `والدتي`, `أخوي`…) count only before a given name, like
+  `المريض`. `ابني حاليا في العناية` and `زوجي قادم` no longer mask a word.
+- `مستشفى الدكتور …` still masks the doctor as a person; only honorifics such as `الشيخ`
+  after `مستشفى`, `مدينة`, `مجمع`, `مركز` or `مجموعة` are part of the hospital name.
+
+### Fixed
+- Arabic title rule over-masking on colloquial hospital feedback. The word after a title must
+  now look like a name: a list of about 700 given names is checked first, then verbs
+  (`تتألم`, `اخبرتني`, `تنادي`, `بيشرح`, `هيكتب`, `حكالي`), attached prepositions (`بحجة`,
+  `بالمواعيد`), participles and adjectives (`المتواجد`, `مستعجل`, `الأخير`), adverbs
+  (`حاليا`, `مباشرة`), numbers (`ثلاث`) and common nouns (`شكوى`, `اجازة`, `تقرير`) are
+  rejected. On a new synthetic set the rule's precision rose from 0.62 to 1.00 and its
+  recall from 0.66 to 0.82 ([details](benchmarks/NAMES_AR.md)).
+- `تنادي علي الرقم` no longer grows a name from `علي` into the next word.
+- The Arabic model no longer extends a hospital name into the next word
+  (`… بن زايد التقنيات`). A person span inside `مستشفى الشيخ …` becomes `ORGANIZATION`.
 
 ## [0.1.7] - 2026-10-21
 

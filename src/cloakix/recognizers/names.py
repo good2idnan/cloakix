@@ -25,7 +25,7 @@ AR_NAME_CONNECTORS = frozenset(["بن", "بنت", "ابن", "ابو", "ابا", 
 _AR_WEAK_TITLE_CONNECTORS = frozenset(["ابو", "عبد"])
 
 
-def _arabic_title_variants(title: str) -> set[str]:
+def arabic_prefix_variants(title: str) -> set[str]:
     """Add attached prefixes: و/ف/ب/ك + title, and ل + title (الدكتور -> للدكتور)."""
     variants = {title}
     for prefix in ("و", "ف", "ب", "ك"):
@@ -38,20 +38,53 @@ def _arabic_title_variants(title: str) -> set[str]:
     return variants
 
 
+# Letters that attach to the next word: "بحجة" (with a pretext), "لاعادة", "فالدكتور", "كذلك".
+_AR_PREPOSITIONS = "بلفك"
+# Imperfect verb prefixes, with hamza folded: يتمتع، تتألم، نقوم، أشكر.
+_AR_IMPERFECT = "يتنا"
+# Perfect verb endings with a subject or object pronoun: اخبرتني، عالجوني، تواصلت، راحوا.
+_AR_VERB_ENDINGS = ("تني", "وني", "تنا", "ني", "وا", "ت")
+# Words left in a name or signature: only punctuation, spaces and symbols may follow.
+_AR_TEXT_END = re.compile(f"[^{_AR_LETTERS}A-Za-z0-9٠-٩]*$")
+_AR_COORDINATION = re.compile(r"[ \t]+(?:او[ \t]+|و[ \t]*)")
+# "من" and a place before a signature: "اخوكم من الجزائر …".
+_AR_FROM_PLACE = re.compile(f"[ \t]+من[ \t]+[{_AR_LETTERS}]+")
+
+
+def _alternatives(words: Iterable[str]) -> str:
+    return "|".join(
+        re.escape(w).replace(r"\ ", r"[ \t]+") for w in sorted(set(words), key=len, reverse=True)
+    )
+
+
 class ArabicTitleNameRecognizer(Recognizer):
-    """Names after Arabic titles.
+    """Names after Arabic titles, scored by how much the words look like a name.
 
-    The first word after a title is taken unless it is a stop word or verb. Later words are
-    added only when they are clearly part of a name: a family name with "ال" (الحربي),
-    a connector or the word after one (عبد الله، بن سعيد), or a common given name
-    (محمد صالح). So "ابني فهد تعب كثير" gives "فهد", not "فهد تعب". A first word starting
-    with the conjunction "و" is not a name unless it is a known one (وليد): "زوجي وعياله".
+    A title (الدكتور، الممرضة) takes the next word when it can be a name: a given name from
+    ``known_names``, or an unknown word that is not a verb, adverb, number, common noun,
+    description or word with an attached preposition. Later words are added only when they
+    clearly continue the name: a family name with "ال" (الحربي), a connector or the word after
+    one (عبد الله، بن سعيد), or another given name (محمد صالح). So "ابني فهد تعب كثير" gives
+    "فهد", not "فهد تعب", and "الممرضة تنادي علي الرقم" gives nothing.
 
-    ``weak_titles`` are words that are usually common nouns ("المريض" = the patient). After
-    them a name must start with a common given name or "ابو"/"عبد", so "يتركون المريض بدون
-    اهتمام" keeps its meaning; other names there are left to the NER model. A given name in
-    ``ambiguous_names`` is also an everyday adjective ("المريض متعب جدا" = the patient is
-    tired), so after a weak title it needs a second name part ("المريض سعيد الغامدي").
+    Scores follow the evidence, so ``score_threshold`` can separate them: ``known_score`` for
+    a given name, ``ambiguous_score`` for a name that is also an everyday word ("منير") or for
+    an unknown word followed by a family name, and ``score`` for a single unknown word. After a
+    strong title ("اسمي") every name scores at least ``strong_score``.
+
+    ``weak_titles`` are words that are usually not followed by a name: "المريض" (the patient),
+    relatives ("ابني", "زوجتي") and job nouns ("موظف", "المشرف"). After them a name must start
+    with a given name or "ابو"/"عبد", so "زوجي قادم في الطريق" keeps its meaning. A given name
+    in ``ambiguous_names`` is also an everyday adjective ("المريض متعب جدا"), so after a weak
+    title it needs a second name part ("المريض سعيد الغامدي").
+
+    A name joined by "و" or "او" to a found name is taken when it is a given name ("الدكتورة
+    رهف او غالية"). A name closing the text after ``signature_words`` ("اخوكم من الجزائر
+    رابح حمودي") is taken with ``signature_score`` if unknown. ``place_signature_words``
+    ("المريض") count only before "من" and a place. A given name before a department ("أسيل
+    في قسم الاشعة") scores ``ambiguous_score``. An honorific inside an organization name
+    ("مستشفى الشيخ خليفة") is ignored; a doctor's title there ("مستشفى الدكتور …") still
+    marks a person, because masking is the safe choice.
 
     Stop words are matched on folded text, so "الي" still stops like "الى". A stop word that
     folds onto a known name only through ى -> ي ("على" = on, "علي" = Ali) is matched on its own
@@ -69,11 +102,21 @@ class ArabicTitleNameRecognizer(Recognizer):
         stopwords: Iterable[str],
         skip_words: Iterable[str] = (),
         known_names: Iterable[str] = (),
-        score: float = 0.65,
+        score: float = 0.55,
         strong_score: float = 0.8,
         max_words: int = 4,
         weak_titles: Iterable[str] = (),
         ambiguous_names: Iterable[str] = (),
+        *,
+        known_score: float = 0.85,
+        ambiguous_score: float = 0.7,
+        signature_score: float = 0.6,
+        common_words: Iterable[str] = (),
+        org_heads: Iterable[str] = (),
+        org_honorifics: Iterable[str] = (),
+        signature_words: Iterable[str] = (),
+        place_signature_words: Iterable[str] = (),
+        departments: Iterable[str] = (),
     ) -> None:
         titles, strong_titles, weak_titles = list(titles), list(strong_titles), list(weak_titles)
         stopwords, known_names = list(stopwords), list(known_names)
@@ -90,30 +133,65 @@ class ArabicTitleNameRecognizer(Recognizer):
         self.stopwords = frozenset(fold(w) for w in stopwords if w not in spelled)
         self.spelled_stopwords = frozenset(_fold_keep_maqsura(w) for w in spelled)
         self.ambiguous_names = frozenset(fold(w) for w in ambiguous_names)
+        self.common_words = frozenset(fold(w) for w in common_words) - self.known_names
         # A following title starts a new name: "الدكتور خالد والدكتورة نورة".
         self.title_words: frozenset[str] = frozenset(
             v
             for t in [*titles, *strong_titles, *weak_titles]
-            for v in _arabic_title_variants(fold(t))
+            for v in arabic_prefix_variants(fold(t))
         )
         self.score = score
         self.strong_score = strong_score
+        self.known_score = known_score
+        self.ambiguous_score = ambiguous_score
+        self.signature_score = signature_score
         self.max_words = max_words
         self._title_re = self._compile(titles)
         self._strong_re = self._compile(strong_titles)
         self._weak_re = self._compile(weak_titles)
+        heads = {v for h in org_heads for v in arabic_prefix_variants(fold(h))}
+        self._org_honorifics = frozenset(fold(h) for h in org_honorifics)
+        honorifics = _alternatives(self._org_honorifics) or "(?!)"
+        self._org_re = (
+            re.compile(
+                rf"(?<![{_AR_LETTERS}])(?:{_alternatives(heads)})"
+                rf"(?:[ \t]+(?:{honorifics}))*[ \t]*$"
+            )
+            if heads
+            else None
+        )
+        self._signature_re = self._bare(signature_words)
+        self._place_signature_re = self._bare(place_signature_words)
+        depts = _alternatives(fold(d) for d in departments)
+        self._department_re = (
+            re.compile(
+                rf"(?<![{_AR_LETTERS}])([{_AR_LETTERS}]{{2,}})[ \t]+"
+                rf"(?:(?:في|من)[ \t]+|ب)(?:{depts})(?![{_AR_LETTERS}])"
+            )
+            if depts
+            else None
+        )
 
     @staticmethod
     def _compile(titles: Iterable[str]) -> re.Pattern[str] | None:
         variants: set[str] = set()
         for t in titles:
-            variants |= _arabic_title_variants(fold(t))
+            variants |= arabic_prefix_variants(fold(t))
         if not variants:
             return None
         alts = "|".join(
             re.escape(v).replace(r"\ ", r"\s+") for v in sorted(variants, key=len, reverse=True)
         )
         return re.compile(rf"(?<![{_AR_LETTERS}])(?:{alts})(?![{_AR_LETTERS}])[ \t]*[./:]?")
+
+    @staticmethod
+    def _bare(words: Iterable[str]) -> re.Pattern[str] | None:
+        alts = _alternatives(fold(w) for w in words)
+        if not alts:
+            return None
+        return re.compile(rf"(?<![{_AR_LETTERS}])(?:{alts})(?![{_AR_LETTERS}])")
+
+    # -- word tests ---------------------------------------------------------------------
 
     def _is_described_by_al(self, word: str) -> bool:
         """An "ال…ة" word is a description, not a name: "الدكتورة البديلة" (the substitute),
@@ -125,13 +203,70 @@ class ArabicTitleNameRecognizer(Recognizer):
             and word not in self.known_names
         )
 
+    def _common(self, word: str) -> bool:
+        """An everyday word, alone or after "ال" or an attached preposition or "و"."""
+        if word in self.common_words or word in self.stopwords:
+            return True
+        if word.startswith("ال") and word[2:] in self.common_words:
+            return True
+        return word[:1] in _AR_PREPOSITIONS + "و" and word[1:] in self.common_words
+
+    def _family_name(self, word: str) -> bool:
+        """A word with "ال" that can be a family or tribe name: الحربي، المطيري، الراشد."""
+        return (
+            word.startswith("ال")
+            and len(word) > 3
+            and not self._common(word)
+            and not self._is_described_by_al(word)
+            and not (len(word) > 5 and word.endswith("ات"))  # plural noun: التقنيات
+            # Participle (المتواجد، المستعجل), but not a family name such as المتولي.
+            and not (word.startswith(("المت", "المست")) and not word.endswith("ي"))
+        )
+
+    def _plausible_name(self, word: str, strict: bool = True) -> bool:
+        """Whether an unknown first word can be a name. Given names are checked before this.
+
+        Rejected: everyday words, verbs (تتألم، اخبرتني، تواصلت), attached prepositions
+        (بحجة، بالمواعيد، لاعادة), participles and adjectives (مستعجل، المتواجد), adverbs
+        (حاليا) and plural adjectives (متعاونين). A word with "ال" alone is taken only as a
+        family name ending in "ي" (الدكتور القحطاني). ``strict=False`` is used for signatures,
+        where family names that look like participles are common (مزاري، مختاري).
+        """
+        if len(word) < 2 or self._common(word):
+            return False
+        if word.startswith("ال"):
+            return word.endswith("ي") and self._family_name(word)
+        n = len(word)
+        if n >= 4 and word.endswith(_AR_VERB_ENDINGS):
+            return False
+        if word.startswith(("يت", "تت", "نت", "است", "مت", "مست")):
+            return False
+        if not strict:
+            return True
+        if word[0] in _AR_PREPOSITIONS and (word[1:3] == "ال" or (n >= 4 and word[1] in "امت")):
+            return False
+        if (
+            n >= 4
+            and word[0] in _AR_IMPERFECT
+            and not (n >= 5 and word[0] in "يتن" and word.endswith("اء"))
+        ):
+            return False  # a female name ending in "اء" is not a verb: تيماء
+        if n >= 4 and word.startswith(("بي", "بت", "بن")):
+            return False  # Egyptian and Levantine present tense: بيشرح، بتيجي
+        if n >= 5 and word.startswith(("هي", "هت", "هن", "حي", "حت", "حن")):
+            return False  # Egyptian future tense: هيكتب، حيشوف
+        if n >= 5 and word.endswith("الي"):
+            return False  # dialect verb with "to me": حكالي، سوالي، عطالي
+        if n >= 5 and word[0] == "م":
+            return False  # participle or place noun: مستعجل، مشغول، موجود
+        # Adverb or plural adjective: حاليا، شخصيا، متعاونين.
+        return not (n >= 5 and word.endswith(("يا", "ين", "ون")))
+
     def _continues_name(self, word: str) -> bool:
         """Whether a word after the first name word still belongs to the name."""
         if word in AR_NAME_CONNECTORS or word in self.known_names:
             return True
-        if self._is_described_by_al(word):
-            return False  # "الدكتورة سارة الجديدة": the name is "سارة"
-        return word.startswith("ال") and len(word) > 3  # family or tribe name: الحربي
+        return self._family_name(word)  # "الدكتورة سارة الجديدة": the name is "سارة"
 
     def _starts_name_after_weak_title(self, words: list[tuple[int, int, str]]) -> bool:
         first = words[0][2]
@@ -147,10 +282,23 @@ class ArabicTitleNameRecognizer(Recognizer):
             return False
         return not (first_after_strong and word in self.known_names)  # "اسمها لطيفة"
 
+    def _evidence(self, words: list[tuple[int, int, str]]) -> float:
+        parts = [w for _, _, w in words if w not in AR_NAME_CONNECTORS]
+        if any(w in self.known_names and w not in self.ambiguous_names for w in parts):
+            return self.known_score
+        if len(words) > 1 or words[0][2] in self.ambiguous_names:
+            return self.ambiguous_score  # "منير", or an unknown word with a family name
+        return self.score
+
+    # -- spans ----------------------------------------------------------------------------
+
     def _name_after(
-        self, data: AnalysisInput, pos: int, weak: bool = False, strong: bool = False
-    ) -> tuple[int, int] | None:
+        self, data: AnalysisInput, pos: int, mode: str = "title"
+    ) -> tuple[int, int, float] | None:
+        """The name starting after ``pos``. ``mode`` is the kind of trigger before it:
+        "title", "strong", "weak", "coordinated" (after "و"/"او") or "signature"."""
         text = data.folded  # same offsets as data.text: fold() keeps the length
+        strong = mode == "strong"
         words: list[tuple[int, int, str]] = []
         skipped = 0
         prev_connector = False
@@ -162,7 +310,7 @@ class ArabicTitleNameRecognizer(Recognizer):
             if not wm:
                 break
             word = wm.group()
-            if not words and word in self.skip_words and skipped < 2:
+            if not words and word in self.skip_words and skipped < 2 and mode != "coordinated":
                 skipped += 1  # e.g. "الدكتور الاستشاري خالد": skip the job title
                 pos = wm.end()
                 continue
@@ -173,37 +321,114 @@ class ArabicTitleNameRecognizer(Recognizer):
                 or self._stops_name(word, data.text[wm.start() : wm.end()], strong and not words)
             ):
                 break
-            if not words and word.startswith("و") and word not in self.known_names:
-                break  # conjunction: "احترام المريض وخصوصيته", "زوجي وعياله"
-            if not words and self._is_described_by_al(word):
-                break  # "ورفضت الدكتورة البديلة": a description, not a name
-            if not words and word.startswith("لل") and word not in self.known_names:
-                break  # "لل…" (for the …) never starts a name: "الدكتور للكشف", "للاسف"
-            if words and not prev_connector and not self._continues_name(word):
+            if not words:
+                known = word in self.known_names
+                if word.startswith("و") and not known:
+                    break  # conjunction: "احترام المريض وخصوصيته", "زوجي وعياله"
+                if self._is_described_by_al(word):
+                    break  # "ورفضت الدكتورة البديلة": a description, not a name
+                if word.startswith("لل") and not known:
+                    break  # "لل…" (for the …) never starts a name: "الدكتور للكشف", "للاسف"
+                if not (known or word in AR_NAME_CONNECTORS) and not (
+                    self._plausible_name(word, strict=mode not in ("signature", "strong"))
+                ):
+                    break  # "الدكتور بحجة", "الممرضة اخبرتني", "كان الطبيب مستعجل"
+            elif not prev_connector and not (
+                self._continues_name(word)
+                # A signature must close the text, so any name-like word may continue it.
+                or (mode == "signature" and self._plausible_name(word, strict=False))
+            ):
                 break
             words.append((wm.start(), wm.end(), word))
             prev_connector = word in AR_NAME_CONNECTORS
             pos = wm.end()
         while words and words[-1][2] in AR_NAME_CONNECTORS:
             words.pop()
-        if not words or (weak and not self._starts_name_after_weak_title(words)):
+        if not words:
             return None
-        return words[0][0], words[-1][1]
+        first = words[0][2]
+        if mode == "weak" and not self._starts_name_after_weak_title(words):
+            return None
+        if mode == "coordinated" and not (
+            first in self.known_names or first in _AR_WEAK_TITLE_CONNECTORS
+        ):
+            return None
+        score = self._evidence(words)
+        if strong:
+            score = max(score, self.strong_score)
+        elif mode == "signature" and score == self.score:
+            score = self.signature_score
+        return words[0][0], words[-1][1], score
+
+    def _with_coordination(
+        self, data: AnalysisInput, span: tuple[int, int, float]
+    ) -> list[tuple[int, int, float]]:
+        """A found name and the given names joined to it: "رهف او غالية", "جيني و ماريا"."""
+        spans = [span]
+        while len(spans) < 4 and (m := _AR_COORDINATION.match(data.folded, spans[-1][1])):
+            nxt = self._name_after(data, m.end(), "coordinated")
+            if nxt is None:
+                break
+            spans.append(nxt)
+        return spans
+
+    def _org_before(self, folded: str, pos: int) -> bool:
+        """Whether a title at ``pos`` follows the start of an organization name ("مستشفى")."""
+        return self._org_re is not None and bool(self._org_re.search(folded, max(0, pos - 80), pos))
+
+    def _signatures(self, data: AnalysisInput) -> list[tuple[int, int, float]]:
+        """A name that closes the text after "اخوكم" or "المريض من جدة"."""
+        out = []
+        for regex, needs_place in ((self._signature_re, False), (self._place_signature_re, True)):
+            if regex is None:
+                continue
+            for m in regex.finditer(data.folded):
+                pos = m.end()
+                place = _AR_FROM_PLACE.match(data.folded, pos)
+                if place:
+                    pos = place.end()
+                elif needs_place:
+                    continue
+                span = self._name_after(data, pos, "signature")
+                if span and _AR_TEXT_END.match(data.folded, span[1]):
+                    out.append(span)
+        return out
+
+    def _departments(self, data: AnalysisInput) -> list[tuple[int, int, float]]:
+        """A given name before a department: "أسيل في قسم الاشعة"."""
+        if self._department_re is None:
+            return []
+        out = []
+        for m in self._department_re.finditer(data.folded):
+            word = m.group(1)
+            if (
+                word in self.known_names
+                and word not in self.ambiguous_names
+                and not self._stops_name(word, data.text[m.start(1) : m.end(1)], False)
+            ):
+                out.append((m.start(1), m.end(1), self.ambiguous_score))
+        return out
 
     def analyze(self, data: AnalysisInput) -> list[Detection]:
-        out = []
-        for regex, score, weak, strong in (
-            (self._title_re, self.score, False, False),
-            (self._strong_re, self.strong_score, False, True),
-            (self._weak_re, self.score, True, False),
+        spans: list[tuple[int, int, float]] = []
+        for regex, mode in (
+            (self._title_re, "title"),
+            (self._strong_re, "strong"),
+            (self._weak_re, "weak"),
         ):
             if regex is None:
                 continue
             for m in regex.finditer(data.folded):
-                span = self._name_after(data, m.end(), weak, strong)
+                if m.group().strip() in self._org_honorifics and self._org_before(
+                    data.folded, m.start()
+                ):
+                    continue  # "مستشفى الشيخ خليفة": part of a hospital name
+                span = self._name_after(data, m.end(), mode)
                 if span:
-                    out.append(Detection("PERSON", span[0], span[1], score, self.name))
-        return out
+                    spans.extend(self._with_coordination(data, span))
+        for span in [*self._signatures(data), *self._departments(data)]:
+            spans.extend(self._with_coordination(data, span))
+        return [Detection("PERSON", s, e, score, self.name) for s, e, score in spans]
 
 
 _LATIN = r"A-Za-zÀ-ÖØ-öø-ɏḀ-ỿ"

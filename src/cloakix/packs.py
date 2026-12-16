@@ -47,6 +47,12 @@ class LanguagePack:
     word is dropped when written in lower case, or when the model is not sure ("Missed").
     ``ner_non_name_patterns`` are regular expressions for whole words that are never names
     (greeting and religious spellings such as "assalamualaikum", chat shorthand such as "vgood").
+    ``ner_org_heads`` start organization names that contain a person's name ("مستشفى"): a
+    model person span after one, optionally after ``ner_org_honorifics`` ("مستشفى الشيخ"),
+    becomes ``ORGANIZATION``. A person span after ``ner_public_titles`` ("ولي العهد الأمير")
+    becomes ``PUBLIC_FIGURE``, so callers can keep it. ``ner_restore_case`` lets the model see
+    a short lower-case run of this language inside other text with capital letters, so
+    "تم رفع الطلب لـ lina saleh" finds the name; such a span needs a confident score.
     """
 
     code: str
@@ -59,6 +65,10 @@ class LanguagePack:
     ner_name_like_words: Sequence[str] = ()
     ner_vocabulary: frozenset[str] = frozenset()
     ner_non_name_patterns: Sequence[str] = ()
+    ner_org_heads: Sequence[str] = ()
+    ner_org_honorifics: Sequence[str] = ()
+    ner_public_titles: Sequence[str] = ()
+    ner_restore_case: bool = False
 
 
 @dataclass(frozen=True)

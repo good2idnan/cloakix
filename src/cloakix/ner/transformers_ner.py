@@ -20,7 +20,11 @@ from cloakix.ner.multilingual import LABEL_PREFIXES
 from cloakix.ner.spec import NerModelSpec
 from cloakix.normalize import fold, fold_keep_maqsura
 from cloakix.recognizers.base import AnalysisInput, Detection, Recognizer
-from cloakix.recognizers.names import AR_NAME_CONNECTORS, EN_NAME_CONNECTORS
+from cloakix.recognizers.names import (
+    AR_NAME_CONNECTORS,
+    EN_NAME_CONNECTORS,
+    arabic_prefix_variants,
+)
 
 INSTALL_HINT = 'NER models need extra packages: pip install "cloakix[ner]"'
 
@@ -28,6 +32,23 @@ _WORD = re.compile(
     r"(?:[^\W_]|[\u0300-\u036f\u0900-\u0903\u093a-\u094f\u0951-\u0957\u0962-\u0963])+"
 )
 _CONNECTORS = AR_NAME_CONNECTORS | EN_NAME_CONNECTORS
+# A short lower-case Latin run ("lina saleh") inside text in another script.
+_LOWER_RUN = re.compile(r"[a-z]+(?:[ '-][a-z]+){0,3}")
+_OTHER_SCRIPT = re.compile("[\u0590-\u08ff\u0900-\u0dff]")
+_CAPITAL = re.compile(r"\b[a-z]")
+
+
+def _ending(words: Iterable[str], repeat: Iterable[str] = ()) -> re.Pattern[str] | None:
+    """Folded ``words`` (with Arabic prefixes), then any ``repeat`` words, at the end."""
+    alts = sorted(
+        {v for w in words for v in arabic_prefix_variants(fold(w))}, key=len, reverse=True
+    )
+    if not alts:
+        return None
+    more = sorted({fold(w) for w in repeat}, key=len, reverse=True)
+    tail = "|".join(re.escape(w).replace(r"\ ", r"\s+") for w in more) or "(?!)"
+    head = "|".join(re.escape(w).replace(r"\ ", r"\s+") for w in alts)
+    return re.compile(rf"(?<!\w)(?:{head})(?:\s+(?:{tail}))*\s*$")
 
 
 _LOAD_LOCK = threading.Lock()
@@ -110,6 +131,12 @@ class TransformersNerRecognizer(Recognizer):
         vocabulary_min_score: float = 0.9,
         lone_word_min_score: float = 0.8,
         languages: Iterable[str] | None = None,
+        org_heads: Iterable[str] = (),
+        org_honorifics: Iterable[str] = (),
+        public_titles: Iterable[str] = (),
+        restore_case: bool = False,
+        restored_min_score: float = 0.9,
+        restored_max_score: float = 0.75,
     ) -> None:
         self.spec = spec
         self.languages = frozenset(languages if languages is not None else (spec.language,))
@@ -126,6 +153,13 @@ class TransformersNerRecognizer(Recognizer):
         self._non_name = re.compile("|".join(f"(?:{p})" for p in patterns)) if patterns else None
         self.vocabulary_min_score = vocabulary_min_score
         self.lone_word_min_score = lone_word_min_score
+        public_titles = list(public_titles)
+        self._org_re = _ending(org_heads, org_honorifics)
+        self._public_re = _ending(public_titles, public_titles)
+        self._public_words = frozenset(fold(t) for t in public_titles if " " not in t)
+        self.restore_case = restore_case
+        self.restored_min_score = restored_min_score
+        self.restored_max_score = restored_max_score
         self._shared: _SharedPipeline | None = None
         self._pipe: Any = None
         self._lock = threading.Lock()
@@ -166,6 +200,38 @@ class TransformersNerRecognizer(Recognizer):
         ):
             last -= 1
         return words[first][0], words[last][1]
+
+    def _retype(self, folded: str, start: int, end: int) -> tuple[str, int, int] | None:
+        """A person span inside an organization name ("مستشفى الشيخ خليفة بن زايد") becomes
+        ``ORGANIZATION``; one after a royal title ("ولي العهد الأمير …"), ``PUBLIC_FIGURE``."""
+        inner = start  # skip royal titles the model put in the span: "الأمير محمد بن سلمان"
+        for word in _WORD.finditer(folded, start, end):
+            if word.group() not in self._public_words:
+                inner = word.start()
+                break
+        else:
+            return None
+        window = max(0, start - 80)
+        org = self._org_re.search(folded, window, start) if self._org_re is not None else None
+        if org:
+            return "ORGANIZATION", org.start(), end
+        if inner > start or (
+            self._public_re is not None and self._public_re.search(folded, window, start)
+        ):
+            return "PUBLIC_FIGURE", inner, end
+        return None
+
+    def _restored(self, text: str, chunk: str) -> str | None:
+        """``chunk`` with capital letters when it is a short lower-case run in other text."""
+        if self.restore_case and _LOWER_RUN.fullmatch(chunk.strip()) and _OTHER_SCRIPT.search(text):
+            return _CAPITAL.sub(lambda m: m.group().upper(), chunk)
+        return None
+
+    def _accept_restored(self, text: str, start: int, end: int, score: float) -> bool:
+        """A name found only after adding capitals must be sure and not a dictionary word."""
+        return score >= self.restored_min_score and not any(
+            w.lower() in self.vocabulary or self._common(w) for w in _WORD.findall(text[start:end])
+        )
 
     def load(self) -> None:
         """Download (if needed) and load the model. Called lazily on first use."""
@@ -231,21 +297,24 @@ class TransformersNerRecognizer(Recognizer):
         """Group at most four same-model runs without concatenating documents."""
         out: list[list[Detection]] = [[] for _ in inputs]
         windows = (
-            (i, start + offset, chunk, lang)
+            (i, start + offset, restored or chunk, lang, restored is not None)
             for i, data in enumerate(inputs)
             for start, end, lang in data.segments
             if lang in self.languages
             for offset, chunk in _chunks(data.text[start:end], self.max_chars)
+            for restored in (self._restored(data.text, chunk),)
         )
         while batch := list(islice(windows, _BATCH_SIZE)):
             self.load()
-            chunks = [chunk for _, _, chunk, _ in batch]
+            chunks = [chunk for _, _, chunk, _, _ in batch]
             with self._lock:
                 if len(chunks) == 1:
                     results = [self._pipe(chunks[0])]
                 else:
                     results = self._pipe(chunks, batch_size=_BATCH_SIZE, num_workers=0)
-            for (index, base, chunk, lang), predictions in zip(batch, results, strict=True):
+            for (index, base, chunk, lang, restored), predictions in zip(
+                batch, results, strict=True
+            ):
                 text = inputs[index].text
                 prefix = LABEL_PREFIXES.get(lang)
                 # A model may split a multiword label into several predictions.
@@ -283,5 +352,14 @@ class TransformersNerRecognizer(Recognizer):
                     score = float(p["score"])
                     if entity_type == "PERSON" and self._drop_single_word(text, *span, score):
                         continue
-                    out[index].append(Detection(entity_type, *span, score, self.name))
+                    if restored:
+                        if entity_type != "PERSON" or not self._accept_restored(text, *span, score):
+                            continue
+                        score = min(score, self.restored_max_score)
+                    start, end = span
+                    if entity_type == "PERSON":
+                        changed = self._retype(inputs[index].folded, start, end)
+                        if changed:
+                            entity_type, start, end = changed
+                    out[index].append(Detection(entity_type, start, end, score, self.name))
         return out

@@ -7,7 +7,8 @@ passport and postal rules also apply.
 
 | Type | Examples | Detected by |
 |---|---|---|
-| `PERSON` | `خالد الحربي`, `Sara Al-Qahtani` | Title rules (`الدكتور`, `Dr.`, `اسمي`…) and NER models |
+| `PERSON` | `خالد الحربي`, `Sara Al-Qahtani` | Title rules (`الدكتور`, `Dr.`, `اسمي`…), relatives and staff before a given name (`ابني فهد`, `موظف طلال`), sign-offs (`اخوكم من جدة …`) and NER models |
+| `PUBLIC_FIGURE` | the name in `ولي العهد الأمير …`, `الملك …` | NER models after a royal title. Masked by default; add it to `keep` to leave it |
 | `PHONE` | `0551234567`, `+971 50 123 4567`, `01012345678`, `٠٥٥١٢٣٤٥٦٧` | SA, AE, QA, KW, BH, OM, EG and optional PK |
 | `NATIONAL_ID` | Saudi ID / Iqama, Emirates ID, Qatar QID, Kuwait Civil ID, Bahrain CPR, Oman Civil No., Egyptian National ID | Format + check digit or birth-date rules + context words |
 | `MRN` | `رقم الملف 778812`, `MRN: A-55821` | Context words (any format) |
@@ -21,7 +22,7 @@ passport and postal rules also apply.
 | `DATE` | `12/03/2026`, `5 مارس 2026`, `3 رمضان 1447 هـ` | Gregorian and Hijri patterns |
 | `ADDRESS` | `ص.ب 12345`, `P.O. Box 1234`, postal codes near a keyword | Patterns + context |
 | `LOCATION` | `الرياض`, `بجدة`, `Dubai`, `کراچی` | City lists for the GCC, Egypt and optional Pakistan, plus NER models |
-| `ORGANIZATION` | hospital or company names | NER models, **kept by default** |
+| `ORGANIZATION` | hospital or company names, including `مستشفى الشيخ …` | NER models, **kept by default** |
 | `ID_NUMBER` | any other number with 6+ digits | Safety net (`catch_all_numbers`) |
 
 ## Validation rules

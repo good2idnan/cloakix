@@ -71,11 +71,17 @@ link tokens to values they already know.
 | `ner` | `None` | `None` uses installed Arabic and English NER support. `False` selects rules only. `True` requires NER for packs that declare a model. |
 | `multilingual_ner` | `False` | Enable [one shared model](multilingual.md) for the six experimental languages. Requires the NER extra and at least one compatible language. |
 | `entities` | all but `ORGANIZATION` | Types to mask |
-| `keep` | `()` | Types to leave unmasked, e.g. `["LOCATION", "DATE"]` |
+| `keep` | `()` | Types to leave unmasked, e.g. `["LOCATION", "DATE"]` or `["PUBLIC_FIGURE"]` |
 | `operator` / `operators` | `"tag"` / `{}` | Replacement style (see above) |
 | `score_threshold` | `0.5` | Minimum confidence to mask |
 | `catch_all_numbers` | `True` | Mask any other number with 6+ digits as `ID_NUMBER` |
 | `device` | CPU | Torch device for the models (`0` or `"cuda"` for GPU) |
+
+Arabic name rules give a score that shows how sure they are: `0.85` for a known given name
+(`الدكتورة سلمى`), `0.8` after `اسمي`, `0.7` for a name that is also a word (`منير`) or a
+longer unknown name, and `0.55` for one unknown word after a title (`الدكتور صخر`). Words that
+look like verbs, adverbs, numbers or nouns are not taken at all. Raise `score_threshold` to `0.6`
+to drop the weakest guesses; this masks fewer rare names.
 
 ## Command line
 
@@ -107,4 +113,4 @@ cloakix serve --port 8000
   `Masker(ner=True).load()` before accepting requests. Missing required artifacts
   raise a startup error. Use `ner=False` for a rules-only deployment.
 - Without models, names are found only after titles and introductions (`الدكتور`, `Dr.`,
-  `اسمي` …).
+  `اسمي` …), after relatives and staff before a given name (`ابني فهد`) and in sign-offs.

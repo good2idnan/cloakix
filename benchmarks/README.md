@@ -3,6 +3,8 @@
 The [six-language model comparison](LANGUAGES.md) uses separate synthetic data.
 The [follow-up comparison](SOUTH_ASIAN.md) tracks changes to name detection
 in Urdu, Hindi and Roman Urdu, including a separate 36-document test.
+The [Arabic name check](NAMES_AR.md) measures the Arabic title rules on colloquial
+hospital feedback, per recognizer.
 The original Phase 1 report below describes the earlier source fingerprint.
 
 See the [held-out comparison](REPORT.md) for measured results and deployment guidance.

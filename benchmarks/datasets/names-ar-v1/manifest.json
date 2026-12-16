@@ -1,0 +1,5 @@
+{
+  "description": "Synthetic Arabic hospital feedback for person-name detection. Written by the maintainers for the 0.2.0 name-rule fix; not an independent test set.",
+  "cases": 146,
+  "sha256_utf8_lf": "d18c2a1fe3dd62c5863de6c1fe014772e7db0aa42542b43ffe83c61c64dc036e"
+}

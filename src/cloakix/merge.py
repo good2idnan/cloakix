@@ -24,6 +24,7 @@ PRIORITY: list[str] = [
     "ADDRESS",
     "SOCIAL_HANDLE",
     "PERSON",
+    "PUBLIC_FIGURE",
     "LOCATION",
     "ORGANIZATION",
     "ID_NUMBER",
@@ -31,7 +32,7 @@ PRIORITY: list[str] = [
 _RANK = {name: i for i, name in enumerate(PRIORITY)}
 
 # Word-like types whose neighbouring pieces ("خالد" + "الحربي") form one entity.
-_JOIN_ACROSS_SPACES = frozenset(["PERSON", "LOCATION", "ORGANIZATION", "ADDRESS"])
+_JOIN_ACROSS_SPACES = frozenset(["PERSON", "PUBLIC_FIGURE", "LOCATION", "ORGANIZATION", "ADDRESS"])
 
 
 def _merge_same_type(detections: list[Detection], text: str) -> list[Detection]:

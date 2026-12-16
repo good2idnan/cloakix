@@ -64,9 +64,23 @@ Examples:
 ## 3. Names
 
 - **Rules (always on):** a name that follows a title or introduction is detected without any
-  model: `الدكتور`, `الممرضة`, `ابني`, `اسمي`, `Dr.`, `Mrs.`, `my name is` … A stop-word list
+  model: `الدكتور`, `الممرضة`, `اسمي`, `Dr.`, `Mrs.`, `my name is` … A stop-word list
   avoids false hits such as `الدكتور كان ممتاز` ("the doctor was excellent").
+  - In Arabic the word after a title must look like a name. A list of about 700 given names
+    (Gulf, Egyptian, Levantine, Maghreb and expatriate staff names) is checked first. Other
+    words are rejected when they look like verbs (`تتألم`, `اخبرتني`, `بيشرح`), carry an attached
+    preposition (`بحجة`, `بالمواعيد`), or are participles, adverbs, numbers or common nouns
+    (`المتواجد`, `حاليا`, `ثلاث`, `شكوى`).
+  - Relatives and job nouns (`ابني`, `زوجتي`, `موظف`, `المشرفة`) count only before a given
+    name: `ابني فهد` is a name, `ابني حاليا` is not.
+  - Names joined by `و` or `او` (`رهف او غالية`), a given name before a department
+    (`أسيل في قسم الأشعة`) and a sign-off at the end (`اخوكم من جدة …`) are found too.
+  - Scores show the evidence: `0.85` for a known given name, `0.7` for a name that is also a
+    word, `0.55` for one unknown word.
 - **NER models (optional):** find names and places anywhere, even without a title.
+  A person span inside a hospital name (`مستشفى الشيخ خليفة بن زايد`) becomes `ORGANIZATION`,
+  and one after a royal title (`ولي العهد الأمير …`) becomes `PUBLIC_FIGURE`. A short lower-case
+  Latin name inside Arabic text (`lina saleh`) is checked with capital letters added.
   - Arabic: [CAMeL-Lab/bert-base-arabic-camelbert-mix-ner](https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-mix-ner)
     (Apache-2.0, ~436 MB). It was trained on Arabic news text (ANERcorp), so accuracy on informal
     dialect may be lower.

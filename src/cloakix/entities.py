@@ -16,6 +16,10 @@ ENTITIES: dict[str, EntityInfo] = {
     e.name: e
     for e in [
         EntityInfo("PERSON", "Person name: patient, relative, doctor, staff"),
+        EntityInfo(
+            "PUBLIC_FIGURE",
+            "Royal or public figure named after a title such as ولي العهد or الأمير",
+        ),
         EntityInfo("PHONE", "Mobile or landline number (GCC, Egypt, international)"),
         EntityInfo("EMAIL", "Email address"),
         EntityInfo("NATIONAL_ID", "National ID / Iqama / Emirates ID / QID / Civil ID / CPR"),

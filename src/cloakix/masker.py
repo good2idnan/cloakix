@@ -225,6 +225,10 @@ class Masker:
                 name_like_words=lang.ner_name_like_words,
                 vocabulary=lang.ner_vocabulary,
                 non_name_patterns=lang.ner_non_name_patterns,
+                org_heads=lang.ner_org_heads,
+                org_honorifics=lang.ner_org_honorifics,
+                public_titles=lang.ner_public_titles,
+                restore_case=lang.ner_restore_case,
             )
             for lang in self.languages
             if lang.ner_model is not None

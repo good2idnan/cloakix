@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from importlib import resources
+
 from cloakix.ner.spec import NerModelSpec
 from cloakix.normalize import fold_keep_maqsura
 from cloakix.packs import LanguagePack
 from cloakix.recognizers.base import Recognizer
-from cloakix.recognizers.names import ArabicTitleNameRecognizer
+from cloakix.recognizers.names import ArabicTitleNameRecognizer, arabic_prefix_variants
 
 CONTEXT = {
     "PHONE": [
@@ -99,37 +101,24 @@ TITLES = [
     "استاذة",
     "السيد",
     "السيدة",
-    "الأخ",
-    "الاخ",
-    "الأخت",
-    "الاخت",
-    "أخوي",
-    "اخوي",
     "الشيخ",
-    "ابني",
-    "ابنتي",
-    "بنتي",
-    "ولدي",
-    "زوجي",
-    "زوجتي",
-    "والدي",
-    "والدتي",
-    "أبوي",
-    "ابوي",
-    "أمي",
-    "امي",
-    "أخي",
-    "اخي",
-    "أختي",
-    "اختي",
-    "عمي",
-    "خالي",
-    "جدي",
-    "جدتي",
     "الكابتن",
     "المهندس",
     "المهندسة",
 ]
+# Relatives. They are followed by a word about the person far more often than by a name
+# ("كانت والدتي تتألم", "زوجي قادم"), so only a given name after them is taken.
+KIN_TITLES = """
+ابني ابنتي بنتي ولدي زوجي زوجتي والدي والدتي أبوي ابوي أمي امي أخي اخي أختي اختي أخوي اخوي
+عمي عمتي خالي خالتي جدي جدتي
+""".split()
+# Job nouns ("موظف طلال", "المشرفة نورة"). Like relatives, they need a given name after them.
+STAFF_TITLES = """
+الأخ الاخ الأخت الاخت موظف موظفة الموظف الموظفة الأخصائي الاخصائي الأخصائية الاخصائية أخصائي
+اخصائي أخصائية اخصائية المعالج المعالجة المنسق المنسقة منسق منسقة الصيدلي الصيدلانية صيدلي
+صيدلانية فني فنية الفني الفنية المشرف المشرفة مشرف مشرفة الممرضات الممرضين الدكاترة الأطباء
+الطبيبات الدكتورات الموظفين الموظفات
+""".split()
 STRONG_TITLES = ["اسمي", "اسمه", "اسمها", "اسم المريض", "اسم المريضة", "المدعو", "المدعوة"]
 # Titles that are usually common nouns ("يتركون المريض بدون اهتمام"). After them only a
 # common given name starts a name ("المريضة نورة طاحت"); other names are left to the model.
@@ -151,6 +140,19 @@ SKIP_WORDS = [
     "المقيم",
     "المناوب",
     "المناوبة",
+    # Departments: "موظفة الاستقبال هيفاء", "فني الأشعة خالد".
+    "الاستقبال",
+    "الطوارئ",
+    "المختبر",
+    "الأشعة",
+    "الصيدلية",
+    "التمريض",
+    "التنويم",
+    "المواعيد",
+    "السجلات",
+    "التأمين",
+    "الحسابات",
+    "الدخول",
 ]
 
 # Common words that follow a title but are not names.
@@ -363,7 +365,92 @@ COMMON_NAMES = """
 
 # Given names that are also everyday adjectives ("المريض متعب جدا" = the patient is tired).
 # After a weak title such as "المريض" they need a second name part ("المريض سعيد الغامدي").
-ADJECTIVE_NAMES = "متعب سعيد سالم هادي عزيز كريم جميل مبارك أمين صالح عادل رشيد شريف نبيل".split()
+ADJECTIVE_NAMES = """
+متعب سعيد سالم هادي عزيز كريم جميل مبارك أمين صالح عادل رشيد شريف نبيل موفق مالك شهد عالية
+غالية حبيب سلام راضي سليم صابر صادق حازم ربيع جمعة خميس رجب شعبان رمضان صباح نجاح منير فاضل
+ثابت فجر شروق
+""".split()
+
+
+def _load_given_names() -> list[str]:
+    """About 700 given names (``data/ar_given_names.txt``): Gulf, Egyptian, Levantine,
+    Maghreb and common expatriate staff names in Arabic script."""
+    text = resources.files("cloakix").joinpath("data/ar_given_names.txt").read_text("utf-8")
+    return [w for line in text.splitlines() if not line.startswith("#") for w in line.split()]
+
+
+# Given names checked before any other test, so "الدكتور منير" and "للدكتورة سلمى" are names.
+GIVEN_NAMES = [*COMMON_NAMES, *ADJECTIVE_NAMES, *_load_given_names()]
+
+# Everyday words that pass the shape tests for a name: nouns, adverbs, numbers, dialect words
+# and adjectives with "ال" that look like family names ("الدكتور العبقري").
+COMMON_WORDS = """
+حجة سبب شكوى اجازة إجازة تقرير تقارير ملابس موعد مواعيد علاج دواء أدوية غرفة سرير نتيجة نتائج
+ورقة أوراق فاتورة دفع مبلغ قسم طابق انتظار وقت ساعة ساعات يوم أيام أسبوع شهر سنة كلام أسلوب
+خدمة خدمات معاملة نظام سياسة إدارة مدير طاقم فريق ممرضات أطباء دكاترة مرضى أهل اهلي طفل حالة
+ألم وجع صداع حرارة ضغط عملية عمليات ولادة صورة رنين منظار تحليل عينة دم بول إبرة ابر مغذي كرسي
+ممر باب شباك حمام نظافة أكل وجبة وجبات ماء موية قهوة رقم صوت مكان شي شيء أشياء ناس حق حقوق
+طريق سيارة موقف جهاز أجهزة تقنية تقنيات مشكلة مشاكل خطأ غلط سؤال أسئلة رسالة رسائل اتصال مكالمة
+احترام اهتمام إهمال ازعاج زحمة زحام دور فحوصات صرف وصفة روشتة قرار إجراء إجراءات تعليمات
+أوامر خروج دخول زيارة زيارات مرافق مرافقة كمية نوع شكل لون حجم سعر فلوس بطاقة هوية ملف
+حاليا حالا فورا مباشرة فعلا لاحقا سابقا مسبقا تقريبا أخيرا غالبا أحيانا دايما دائما كتير
+شوي شوية كذا كذه كده هيك هيدا هاد هذي هاذي دلوقتي هلأ هلق هسه هسع توه بكرة بكره باجر امبارح
+مبارح البارحة رح بدي بدنا برضو برضه طبعا أكيد ممكن لازم ضروري يمكن ربما خلاص اوكي جميع
+جميعا كلهم كلنا بعض واجد مرات نهائيا إطلاقا قليلا كثيرا اكثر
+واحد واحدة اثنين اثنان ثنين ثلاث ثلاثة تلات تلاتة أربع أربعة خمس خمسة ست ستة سبع سبعة ثمان
+ثمانية تمن تسع تسعة عشر عشرة عشرين ثلاثين أربعين خمسين مية مئة ألف ساعتين يومين شهرين أسبوعين
+مرتين
+الأخير الأخيرة العبقري العبقرية الكبيرة الصغيرة المحترم المحترمة الممتاز الممتازة الحقيقي
+الحكومي الأساسي الرئيسي الجسدي العادي الكافي اليومي السنوي الطبي الفني الإداري
+الاجتماعي الأمني الصحي الوقائي الفوري النهائي المبدئي الأولي الخارجي الداخلي
+الليلي المسائي الرسمي الشخصي الذاتي الإلكتروني الهاتفي المتواجد المتواجدة المساعد
+المساعدة المسؤول المسؤولة المناسب المطلوب الموجود الموجودة
+رايح رايحة رايحين جاي جاية جايين ماشي ماشية واقف واقفة
+مساء مساءا صباحا ليلا نهارا ظهرا عصرا امس أمس اليوم الليلة أثناء اثناء خلال تلقاء
+""".split()
+
+# Organization names that contain a title or a person's name: "مستشفى الشيخ خليفة". Only the
+# construct form is listed: "المدينة" alone is also the city of Medina.
+ORG_HEADS = ["مستشفى", "مستشفيات", "مجموعة", "مركز", "مدينة", "مجمع"]
+# Honorifics inside such a name. "الدكتور" is not one: "عيادة الدكتور خالد" is a person.
+ORG_HONORIFICS = ["الشيخ", "الشيخة", "الملك", "الملكة", "الأمير", "الأميرة", "الإمام", "السلطان"]
+# Titles of royal and public figures: "ولي العهد الأمير محمد بن سلمان" is PUBLIC_FIGURE.
+PUBLIC_TITLES = [
+    "الملك",
+    "الملكة",
+    "ولي العهد",
+    "الأمير",
+    "الأميرة",
+    "سمو",
+    "صاحب السمو",
+    "خادم الحرمين",
+    "خادم الحرمين الشريفين",
+]
+# Words before a name that signs the text: "شكرا لكم اخوكم من الجزائر رابح حمودي".
+SIGNATURE_WORDS = [
+    "اخوكم",
+    "أخوكم",
+    "اختكم",
+    "أختكم",
+    "ابنكم",
+    "ابنتكم",
+    "بنتكم",
+    "أخوك",
+    "اخوك",
+    "أختك",
+    "اختك",
+    "محبكم",
+    "محبتكم",
+    "مقدم الشكوى",
+    "مقدمة الشكوى",
+]
+# These sign a text only before "من" and a place: "المريض من جدة خالد".
+PLACE_SIGNATURE_WORDS = "المريض المريضة المراجع المراجعة المواطن المواطنة المقيم المقيمة".split()
+# A given name before one of these is a staff member: "أسيل في قسم الاشعة".
+DEPARTMENTS = """
+قسم مكتب الاستقبال الطوارئ المختبر الأشعة الصيدلية التمريض التنويم المواعيد السجلات التأمين
+الحسابات الدخول الإدخال الخروج
+""".split()
 
 # Found on real patient comments (0.1.6): words that follow a title but are not names.
 # Descriptions and ordinals ("الدكتورة البديلة", "دكتور اخر", "دكتورة ثانية"), specialties and
@@ -430,7 +517,12 @@ NAME_STOPWORDS = [
 # "علي ممتاز", only "علي" is masked). Words spelled like a known name ("لطيفة") are left out;
 # "على" stays in, because common words are matched without folding "ى" into "ي".
 _NAME_SPELLINGS = {fold_keep_maqsura(w) for w in [*COMMON_NAMES, *ADJECTIVE_NAMES]}
-NER_COMMON_WORDS = [w for w in NAME_STOPWORDS if fold_keep_maqsura(w) not in _NAME_SPELLINGS]
+NER_COMMON_WORDS = [
+    w for w in [*NAME_STOPWORDS, *COMMON_WORDS] if fold_keep_maqsura(w) not in _NAME_SPELLINGS
+]
+# Words a model person span never ends with: plurals with "ال" ("خليفة بن زايد التقنيات")
+# and participles ("المتواجد"). Family names such as "المتولي" end in "ي" and stay.
+NER_NON_NAME_PATTERNS = [r"ال\w{2,}ات", r"الم(?:س)?ت\w*[^\Wي]"]
 
 NER_MODEL = NerModelSpec(
     language="ar",
@@ -445,7 +537,7 @@ NER_MODEL = NerModelSpec(
 # Words the NER model sometimes tags as a person or place on their own ("مستشفى الملك فهد").
 # Titles are included so a lone "الدكتور" is never masked; the name after it still is.
 NER_IGNORE = [
-    *TITLES,
+    *(v for t in [*TITLES, *KIN_TITLES, *STAFF_TITLES] for v in arabic_prefix_variants(t)),
     *STRONG_TITLES,
     *WEAK_TITLES,
     "الملك",
@@ -489,9 +581,15 @@ def _recognizers() -> list[Recognizer]:
             STRONG_TITLES,
             NAME_STOPWORDS,
             SKIP_WORDS,
-            COMMON_NAMES,
-            weak_titles=WEAK_TITLES,
+            GIVEN_NAMES,
+            weak_titles=[*WEAK_TITLES, *KIN_TITLES, *STAFF_TITLES],
             ambiguous_names=ADJECTIVE_NAMES,
+            common_words=COMMON_WORDS,
+            org_heads=ORG_HEADS,
+            org_honorifics=ORG_HONORIFICS,
+            signature_words=SIGNATURE_WORDS,
+            place_signature_words=PLACE_SIGNATURE_WORDS,
+            departments=DEPARTMENTS,
         )
     ]
 
@@ -504,4 +602,8 @@ PACK = LanguagePack(
     ner_model=NER_MODEL,
     ner_ignore=NER_IGNORE,
     ner_common_words=NER_COMMON_WORDS,
+    ner_non_name_patterns=NER_NON_NAME_PATTERNS,
+    ner_org_heads=ORG_HEADS,
+    ner_org_honorifics=ORG_HONORIFICS,
+    ner_public_titles=PUBLIC_TITLES,
 )

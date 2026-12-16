@@ -356,4 +356,5 @@ PACK = LanguagePack(
     ner_name_like_words=NAME_LIKE_WORDS,
     ner_vocabulary=ENGLISH_WORDS,
     ner_non_name_patterns=NON_NAME_PATTERNS,
+    ner_restore_case=True,
 )
