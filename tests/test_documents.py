@@ -131,7 +131,7 @@ def test_json_default_preserves_keys_and_nontext_types(tmp_path):
         ("json", "[1e999]", "number_precision"),
         ("json", "[" * 66 + "]" * 66, "depth_limit"),
         ("jsonl", '{"a":1}\nnot json\n', "invalid_document"),
-        ("pdf", "placeholder", "unsupported_format"),
+        ("rtf", "placeholder", "unsupported_format"),
     ],
     ids=[
         "duplicate-header",

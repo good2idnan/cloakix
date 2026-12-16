@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-labelledby="title">
+  <title id="title">Cloakix</title>
+  <style>
+    .ring { fill: #413983 }
+    .bar { fill: #208160 }
+    .type { fill: #292544 }
+    @media (prefers-color-scheme: dark) {
+      .ring, .type { fill: #f5f3ed }
+      .bar { fill: #bce9ca }
+    }
+  </style>
+  <g id="mark">
+    <path class="ring" d="M90.9 26A48 48 0 1 0 90.9 74L71.85 63A26 26 0 1 1 71.85 37Z"/>
+    <path class="bar" d="M43 40H100L89 60H32Z"/>
+  </g>
+</svg>

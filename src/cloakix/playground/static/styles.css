@@ -1,0 +1,32 @@
+* {box-sizing:border-box}
+body {margin:0;background:#f6f7fb;color:#16213b;font:16px/1.55 "Segoe UI",system-ui,sans-serif}
+header {background:white;border-bottom:1px solid #dee3ed}
+nav,main {max-width:1120px;margin:auto;padding:0 4%}
+nav,nav strong,article div,footer,.controls,label {display:flex;align-items:center;gap:12px}
+nav,article div,footer {justify-content:space-between}
+nav {height:72px}
+nav strong {font-size:23px;letter-spacing:-1px}
+img {width:35px;height:35px}
+nav span {color:#12644f;font-size:14px}
+nav span:before {display:inline-block;content:"";width:8px;height:8px;background:#119270;border-radius:50%;margin-right:8px}
+h1 {margin:48px 0 0;letter-spacing:-1.3px;font-size:clamp(28px,4vw,39px)}
+p,small {color:#52617a}
+p {margin:5px 0 30px}
+.controls {flex-wrap:wrap;gap:14px 28px;font-size:14px;font-weight:600}
+select,button,textarea {font:inherit;color:inherit}
+button,select {padding:8px 13px;background:white;cursor:pointer;border:1px solid #d6ddec;border-radius:8px;font-weight:500;font-size:14px}
+button:enabled:hover,select:hover {border-color:#6953ce}
+button:disabled {opacity:.5;cursor:default}
+.panes {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:20px 0}
+article {display:flex;flex-direction:column;background:#fff;border:1px solid #dce1ef;border-radius:15px;box-shadow:0 4px 12px #23355b07;overflow:hidden}
+article div,footer {padding:14px 20px;min-height:72px}
+article div {border-bottom:1px solid #e8ebf4;font-weight:600}
+h2 {font:inherit;margin:0}
+textarea,output {display:block;width:100%;flex:1;min-height:246px;background:white;resize:vertical;padding:20px;border:none;font-size:18px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;unicode-bidi:plaintext}
+output {color:#363073;background:#fbfaff}
+footer {border-top:1px solid #e8ebf4}
+#mask {background:#5041bc;color:white;padding:10px 18px}
+#mask:hover {background:#382a98}
+:focus-visible {outline:3px solid #9a89ff;outline-offset:-3px}
+.note {font-size:14px}
+@media(max-width:720px){.panes{grid-template-columns:minmax(0,1fr)}textarea,output{min-height:155px}h1{margin-top:22px}}
