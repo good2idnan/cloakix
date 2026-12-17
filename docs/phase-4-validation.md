@@ -99,16 +99,44 @@ python scripts/check_release.py
 | Playground | 10 passed |
 | CSV memory | 8,192 records, 33,870,612 input bytes and 221,701 peak traced bytes after warmup. See [limits](documents.md#reproduce-the-checks). |
 | Packaging | Clean offline installs from the wheel and a wheel rebuilt from the source distribution |
-| Prepared optional dependencies | The installed wheel passed all 57 document and playground tests offline in a fresh environment. Starlette warned about future removal of the test client's httpx backend. |
+| Prepared optional dependencies | The installed wheel passed all 57 document and playground tests offline in a fresh environment. |
 | Offline container | The [read-only API test](../scripts/check_image.py) passed with both pinned models, API-key checks and native extension loading. |
 
 The file and playground rows are subsets of the full suite. Optional
 tests skip when a required library or OCR executable is missing. For the
 wheel check, prepare a local package cache with the Office, PDF, API and
 test dependencies. In a new virtual environment install the local wheel
-with those extras, `httpx` and `pytest` using `uv pip install --offline`.
+with those extras, `httpx2` and `pytest` using `uv pip install --offline`.
 Run `python -I -m pytest -q tests/test_documents.py tests/test_document_batch.py tests/test_office.py tests/test_pdf.py tests/test_playground.py`
 to exercise the installed package.
+
+## Pull request checks
+
+GitHub created [run 49989660666](https://github.com/good2idnan/cloakix/actions/runs/49989660666)
+for [PR #1](https://github.com/good2idnan/cloakix/pull/1). The account billing
+lock prevented runner assignment. All 12 jobs recorded zero executed steps.
+Use the [current PR checks](https://github.com/good2idnan/cloakix/pull/1/checks)
+to verify the latest commit after runner access is restored.
+
+After pinning Node 24 actions and installing Starlette's recommended test
+client, all 12 jobs passed locally from Git archives of the pushed commits.
+The Windows matrix used Python 3.10.22, 3.11.14, 3.12.11 and 3.13.12.
+The Ubuntu matrix ran in Ubuntu 26.04 with Python 3.12.16 for lint, document
+and gateway jobs and Python 3.10.22–3.13.18 for the core matrix. Both document
+jobs passed, including OCR, Node syntax and offline release packaging. The
+Ubuntu gateway job passed 108 tests. Core jobs passed 602 tests each, with
+11 skips and 60 model tests deselected. The Windows 3.10 test emitted one
+FastAPI OpenTelemetry deprecation warning.
+
+These local runs exercise the workflow commands and Windows or Linux behavior.
+They cannot verify GitHub's runner provisioning, permissions or execution of
+the pinned actions themselves. The hosted billing lock is still the only
+blocker to confirming GitHub Actions status.
+
+Both workflow files passed actionlint. The workflows pin checkout and
+setup-python versions that use Node 24 following [GitHub's Node 20 retirement](https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/).
+The development extra installs httpx2 for Starlette's test client. The
+provider adapter still uses httpx.
 
 ## Release checks
 
@@ -127,7 +155,7 @@ The [manual workflow](../.github/workflows/release-checks.yml) audits the
 full dependency graph, builds the API image and checks it offline. It does
 not push an image or distribute packages. The [17 December review](phase-4-security-review.md)
 supersedes the baseline below. The new universal audit had zero matches
-across 123 packages. The final image had 45 Debian package matches, including
+across 125 packages. The final image had 45 Debian package matches, including
 zero high or critical matches, and zero Python package findings.
 Local scan results are time-bound.
 

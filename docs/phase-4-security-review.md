@@ -17,8 +17,11 @@ Multiple packages from one source can share a single advisory.
 
 ## Python dependencies
 
-The original 48 matches came from Python 3.10 resolution branches. The new
-all-extras `uv audit` checked 123 packages and found **zero matches**.
+The original 48 matches came from Python 3.10 resolution branches.
+The first all-extras `uv audit` after remediation checked 123 packages
+and found zero matches. Updating the development test client added
+httpx2 and httpcore2 2.14.0 for Python 3.10. The repeat audit checked
+**125 packages with zero matches**.
 The audit includes the framework stack and development extras. No advisory
 IDs were suppressed. The table describes fresh installs. Check existing
 environments independently because reinstalling a project can leave old
