@@ -114,12 +114,15 @@ to exercise the installed package.
 
 GitHub created [run 49989660666](https://github.com/good2idnan/cloakix/actions/runs/49989660666)
 for [PR #1](https://github.com/good2idnan/cloakix/pull/1). The account billing
-lock prevented runner assignment. All 12 jobs recorded zero executed steps.
-Use the [current PR checks](https://github.com/good2idnan/cloakix/pull/1/checks)
-to verify the latest commit after runner access is restored.
+lock prevented runner assignment. All jobs recorded zero executed steps.
+After updating the Node 24 actions and test client, GitHub created
+[run 49995726264](https://github.com/good2idnan/cloakix/actions/runs/49995726264)
+for commit `2795171`. Its job annotations again reported the billing lock,
+with zero job steps executed. The [current PR checks](https://github.com/good2idnan/cloakix/pull/1/checks)
+show the latest status.
 
 After pinning Node 24 actions and installing Starlette's recommended test
-client, all 12 jobs passed locally from Git archives of the pushed commits.
+client, all 12 jobs passed locally from the pushed workflow commit `e204153`.
 The Windows matrix used Python 3.10.22, 3.11.14, 3.12.11 and 3.13.12.
 The Ubuntu matrix ran in Ubuntu 26.04 with Python 3.12.16 for lint, document
 and gateway jobs and Python 3.10.22–3.13.18 for the core matrix. Both document
