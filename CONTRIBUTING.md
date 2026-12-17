@@ -23,6 +23,18 @@ pytest                 # fast rule-based tests
 pytest -m ner          # model tests (downloads ~870 MB the first time)
 ```
 
+## Documents and playground
+
+Use Python 3.12 and install `pip install -e ".[dev,office,pdf,vault]" hatchling uv`.
+Run `cloakix playground` and try a synthetic example. Follow the
+[custom pack recipe](docs/custom-packs.md) to register a new recognizer.
+
+Generate document fixtures in a temporary directory. Reopen the result and
+check for synthetic markers in visible text, hidden content, metadata and
+embedded objects. For PDFs compare extracted text and rendered pixels.
+Test refusal and cancellation without leaving partial output. Follow the
+[reproduction steps](docs/phase-4-validation.md) before changing release tooling.
+
 ## Rules
 
 1. **Never commit real personal data.** Tests and examples must use fictitious values.

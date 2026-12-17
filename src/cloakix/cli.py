@@ -63,7 +63,9 @@ def _cmd_file(args: argparse.Namespace) -> int:
             ner=args.ner or args.multilingual_ner,
             multilingual_ner=args.multilingual_ner,
         )
-        result = mask_file(args.source, args.destination, fields=fields, policy=Policy(detector))
+        result = mask_file(
+            args.source, args.destination, fields=fields, policy=Policy(detector), ocr=args.ocr
+        )
     except DocumentError as exc:
         print(f"File masking failed ({exc})", file=sys.stderr)
         return 1
@@ -71,6 +73,52 @@ def _cmd_file(args: argparse.Namespace) -> int:
         print("Invalid detector configuration", file=sys.stderr)
         return 1
     print(json.dumps(asdict(result)))
+    return 0
+
+
+def _cmd_batch(args: argparse.Namespace) -> int:
+    from dataclasses import asdict
+
+    from cloakix.documents import DocumentError, FilePolicy
+    from cloakix.documents.batch import mask_directory
+    from cloakix.gateway import Policy
+    from cloakix.masker import Masker
+
+    try:
+        fields = FilePolicy(scan=tuple(args.scan), redact=tuple(args.redact), link=args.link)
+
+        def factory() -> Policy:
+            return Policy(
+                Masker(ner=False, languages=_split(args.languages), regions=_split(args.regions))
+            )
+
+        factory()
+        result = mask_directory(
+            args.source,
+            args.destination,
+            fields=fields,
+            policy_factory=factory,
+            workers=args.workers,
+            retries=args.retries,
+            ocr=args.ocr,
+        )
+    except (ValueError, OSError) as exc:
+        reason = str(exc) if isinstance(exc, DocumentError) else "invalid_configuration"
+        print(f"Batch stopped ({reason})", file=sys.stderr)
+        return 1
+    print(json.dumps(asdict(result), sort_keys=True))
+    return int(bool(result.failures or result.cancelled))
+
+
+def _cmd_playground(args: argparse.Namespace) -> int:
+    try:
+        import uvicorn
+
+        from cloakix.playground import create_app
+    except ImportError:
+        print('Install the API extra with pip install "cloakix[api]"', file=sys.stderr)
+        return 1
+    uvicorn.run(create_app(), host="127.0.0.1", port=args.port, access_log=False)
     return 0
 
 
@@ -86,14 +134,19 @@ def _cmd_serve(args: argparse.Namespace) -> int:
 
 def _cmd_download(args: argparse.Namespace) -> int:
     from cloakix.masker import Masker
+    from cloakix.ner.transformers_ner import INSTALL_HINT
 
-    masker = Masker(
-        languages=_split(args.languages), ner=True, multilingual_ner=args.multilingual_ner
-    )
-    if not masker.ner_enabled:
-        print("Rules only. Use --multilingual-ner to cache the shared model.")
-        return 0
-    masker.load()
+    try:
+        masker = Masker(
+            languages=_split(args.languages), ner=True, multilingual_ner=args.multilingual_ner
+        )
+        if not masker.ner_enabled:
+            print("Rules only. Use --multilingual-ner to cache the shared model.")
+            return 0
+        masker.load()
+    except ImportError:
+        print(INSTALL_HINT, file=sys.stderr)
+        return 1
     print("Models are cached. Set HF_HUB_OFFLINE=1 to run without internet.")
     return 0
 
@@ -127,7 +180,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="print masked text and entities as JSON")
     p.set_defaults(func=_cmd_mask)
 
-    p = sub.add_parser("file", help="mask a UTF-8 TXT, CSV, JSON or JSONL file locally")
+    p = sub.add_parser("file", help="mask a text, data, Office or PDF file locally")
+    p.add_argument(
+        "--ocr", action="store_true", help="allow offline English OCR for scanned PDF pages"
+    )
     p.add_argument("source")
     p.add_argument("destination", help="new output file with the same extension")
     p.add_argument("--scan", action="append", default=[], help="scan a CSV column or JSON pointer")
@@ -140,6 +196,23 @@ def build_parser() -> argparse.ArgumentParser:
     models.add_argument("--ner", action="store_true", help="enable configured NER models")
     models.add_argument("--multilingual-ner", action="store_true", help="use shared NER")
     p.set_defaults(func=_cmd_file)
+
+    p = sub.add_parser("batch", help="mask a directory of files locally using bounded workers")
+    p.add_argument("source")
+    p.add_argument("destination")
+    p.add_argument("--workers", type=int, default=2)
+    p.add_argument("--retries", type=int, default=1)
+    p.add_argument("--languages", default="ar,en")
+    p.add_argument("--regions", default="gcc,eg")
+    p.add_argument("--scan", action="append", default=[])
+    p.add_argument("--redact", action="append", default=[])
+    p.add_argument("--link", action="store_true")
+    p.add_argument("--ocr", action="store_true")
+    p.set_defaults(func=_cmd_batch)
+
+    p = sub.add_parser("playground", help="run the local masking playground on loopback")
+    p.add_argument("--port", type=int, default=8077)
+    p.set_defaults(func=_cmd_playground)
 
     p = sub.add_parser("serve", help="run the REST API")
     p.add_argument("--host", default="127.0.0.1")
