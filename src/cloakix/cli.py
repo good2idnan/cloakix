@@ -134,14 +134,19 @@ def _cmd_serve(args: argparse.Namespace) -> int:
 
 def _cmd_download(args: argparse.Namespace) -> int:
     from cloakix.masker import Masker
+    from cloakix.ner.transformers_ner import INSTALL_HINT
 
-    masker = Masker(
-        languages=_split(args.languages), ner=True, multilingual_ner=args.multilingual_ner
-    )
-    if not masker.ner_enabled:
-        print("Rules only. Use --multilingual-ner to cache the shared model.")
-        return 0
-    masker.load()
+    try:
+        masker = Masker(
+            languages=_split(args.languages), ner=True, multilingual_ner=args.multilingual_ner
+        )
+        if not masker.ner_enabled:
+            print("Rules only. Use --multilingual-ner to cache the shared model.")
+            return 0
+        masker.load()
+    except ImportError:
+        print(INSTALL_HINT, file=sys.stderr)
+        return 1
     print("Models are cached. Set HF_HUB_OFFLINE=1 to run without internet.")
     return 0
 

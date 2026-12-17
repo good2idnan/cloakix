@@ -47,6 +47,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -e ".[dev,vault,providers,frameworks]"
+      - name: Verify framework clients resolve without orjson
+        run: python -c "import importlib.util, langchain_core, langgraph.graph; assert importlib.util.find_spec('orjson') is None"
       - run: python -m pytest -q tests/test_gateway*.py
         env:
           HF_HUB_OFFLINE: "1"
@@ -66,6 +68,11 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
       - run: pip install -e ".[dev]"
+      - if: matrix.python-version == '3.10'
+        name: Verify legacy core installations avoid incompatible extras
+        run: |
+          pip install -e ".[ner,frameworks]"
+          python -c "from importlib.util import find_spec; assert all(find_spec(p) is None for p in ('torch', 'filelock', 'langgraph', 'orjson'))"
       - run: pytest --cov=cloakix --cov-report=term-missing
         env:
           PYTHONIOENCODING: utf-8

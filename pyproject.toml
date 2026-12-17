@@ -36,11 +36,23 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
-ner = ["transformers>=4.44", "torch>=2.6", "filelock>=4.3; python_version >= '3.11'"]
+# Older interpreters resolve a vulnerable filelock through both model libraries.
+ner = [
+  "transformers>=4.44; python_version >= '3.11'",
+  # PyTorch 2.16 rejects the pinned Arabic .bin model with weights-only loading.
+  "torch>=2.6,<2.16; python_version >= '3.11'",
+  "filelock>=4.3; python_version >= '3.11'",
+]
 api = ["fastapi>=0.110", "pydantic>=2", "uvicorn>=0.29"]
 vault = ["cryptography>=43"]
 providers = ["httpx>=0.27"]
-frameworks = ["langchain-core>=1,<2", "langgraph>=1,<2"]
+# These client versions have dropped the affected orjson dependency.
+frameworks = [
+  "langchain-core>=1,<2; python_version >= '3.11'",
+  "langgraph>=1,<2; python_version >= '3.11'",
+  "langsmith>=0.17; python_version >= '3.11'",
+  "langgraph-sdk>=0.4.17; python_version >= '3.11'",
+]
 office = ["defusedxml>=0.7.1", "openpyxl>=3.1.5,<4", "python-docx>=1.2,<2"]
 # Pillow 13 requires Python 3.11. Keep older interpreters on the core formats.
 pdf = [
