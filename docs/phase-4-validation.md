@@ -1,6 +1,6 @@
 # Phase 4 local verification
 
-16 December 2026 · Windows, Python 3.12.11, CPU · Unreleased work based on
+17 December 2026 · Windows, Python 3.12.11, CPU · Unreleased work based on
 `f156d19`. The checkout still reports version 0.2.0. These checks use synthetic
 inputs. They do not establish detection accuracy on customer documents.
 
@@ -91,14 +91,16 @@ python scripts/check_release.py
 
 | Check | Local result |
 |---|---|
-| Full suite including cached models | 678 passed, one expected failure for the rare Arabic name يقين, 95% statement coverage |
+| Full suite including cached models | 680 passed, one expected failure for the rare Arabic name يقين, 95% statement coverage |
+| Python 3.10 core and compatible extras | 607 passed, 10 skipped, 60 model cases deselected |
+| Clean Python 3.11 gateway environment | 108 passed, with the framework clients installed and orjson absent |
 | Core file tests | 34 passed |
 | Office, PDF and batch | 13 passed, including local English OCR, ZIP part inspection, PDF extraction and rendered pixel comparisons |
 | Playground | 10 passed |
 | CSV memory | 8,192 records, 33,870,612 input bytes and 221,701 peak traced bytes after warmup. See [limits](documents.md#reproduce-the-checks). |
 | Packaging | Clean offline installs from the wheel and a wheel rebuilt from the source distribution |
 | Prepared optional dependencies | The installed wheel passed all 57 document and playground tests offline in a fresh environment. Starlette warned about future removal of the test client's httpx backend. |
-| Offline container | Both pinned models masked synthetic names with networking disabled. The API initialized. |
+| Offline container | The [read-only API test](../scripts/check_image.py) passed with both pinned models, API-key checks and native extension loading. |
 
 The file and playground rows are subsets of the full suite. Optional
 tests skip when a required library or OCR executable is missing. For the
@@ -123,25 +125,31 @@ directory.
 
 The [manual workflow](../.github/workflows/release-checks.yml) audits the
 full dependency graph, builds the API image and checks it offline. It does
-not push an image or distribute packages. Local scan results are time-bound.
+not push an image or distribute packages. The [17 December review](phase-4-security-review.md)
+supersedes the baseline below. The new universal audit had zero matches
+across 123 packages. The final image had 45 Debian package matches, including
+zero high or critical matches, and zero Python package findings.
+Local scan results are time-bound.
+
+### 16 December baseline
 
 - The universal `uv audit` resolution matched 48 advisories across 158 packages.
   44 involved `filelock` 4.1.0 in the Python 3.10 resolution. Four involved
   `orjson` 3.13.0 from the optional framework stack, with no fixed version
-  listed by the scanner. Keep these profiles under review.
+  listed by the scanner.
 - A separate resolution with `requires-python = "==3.12.*"` in a temporary
   copy of `pyproject.toml` and `uv audit --no-extra frameworks --no-extra dev`
   found zero matches across 81 packages. It selected Pillow 13.0.0 and
   filelock 4.6.1. The PDF extra requires Python 3.11+. Resolution may change
   as new versions become available.
 - The first Trivy scan identified 60 Debian package findings with available
-  fixes and three associated with a bundled setuptools entry. The updated
-  image applies available Debian upgrades and removes pip after installation.
+  fixes and three associated with a bundled setuptools entry. The first
+  update applied available Debian upgrades and removed pip after installation.
 - The offline Trivy 0.77.0 rescan of image `f7676efa8375` found zero Python
   package findings. Debian findings fell from 257 to 197 across 87 packages.
   Of the remaining findings, 49 were high, 60 medium, 68 low and 20 unknown.
   No fixed version was listed for these entries. Counts are package matches,
-  not unique vulnerabilities. The high-severity image check remains open.
+  not unique vulnerabilities. This prompted the subsequent runtime review.
 
 Hosted CI, independent review of remaining advisories and a signed or trusted
 staging-index test remain open. Before release, choose a new version, approve

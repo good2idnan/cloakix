@@ -55,6 +55,11 @@ Use [custom packs](docs/custom-packs.md) to add application-specific recognizers
 
 ## Quick start
 
+Use **Python 3.11 or newer** for the models, framework adapters or PDF reader.
+Python 3.10 can still run the core rules. On that interpreter, installing
+these extras skips their dependencies. Use `Masker(ner=True)` when models
+are required so a missing model runtime stops processing.
+
 ```bash
 git clone https://github.com/good2idnan/cloakix.git && cd cloakix
 pip install -e ".[ner,api]"
@@ -164,10 +169,10 @@ Cloakix combines **rules** and **AI models**:
 | Part | Technology | Install |
 |---|---|---|
 | Rules engine | Cloakix's own code (Python standard library only) | included |
-| Arabic names and places | [CAMeLBERT-Mix NER](https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-mix-ner), CAMeL Lab, NYU Abu Dhabi (Apache-2.0) | `[ner]` |
+| Arabic names and places | [CAMeLBERT-Mix NER](https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-mix-ner), CAMeL Lab, NYU Abu Dhabi (Apache-2.0) | `[ner]`, Python 3.11+ |
 | English names and places | [BERT-base NER](https://huggingface.co/dslim/bert-base-NER) (MIT) | `[ner]` |
 | Names in the six opt-in languages | [DistilBERT multilingual NER](https://huggingface.co/Davlan/distilbert-base-multilingual-cased-ner-hrl) (AFL-3.0), optional | `[ner]` |
-| Model runtime | Hugging Face Transformers + PyTorch, CPU only | `[ner]` |
+| Model runtime | Hugging Face Transformers + PyTorch, CPU in Docker | `[ner]`, Python 3.11+ |
 | REST API and local playground | FastAPI · Uvicorn | `[api]` |
 | Excel and Word | openpyxl · python-docx · defusedxml | `[office]` |
 | PDF | pypdf · PDFium · ReportLab · Pillow | `[pdf]`, Python 3.11+ |
@@ -201,7 +206,7 @@ Results on synthetic data are a starting point. Always evaluate on a sample of y
 | [REST API](docs/api.md) | Endpoints, Docker, configuration |
 | [Experimental privacy gateway](docs/gateway.md) | Try local chat with masked messages and optional one-time restoration |
 | [Local files and batches](docs/documents.md) | TXT, CSV, JSON, JSON Lines, XLSX, DOCX, PDF and optional English OCR |
-| [Phase 4 checks](docs/phase-4-validation.md) | Playground, architecture, package checks and release limitations |
+| [Phase 4 checks](docs/phase-4-validation.md) | Playground, architecture, package checks and [dependency review](docs/phase-4-security-review.md) |
 | [Supported identifiers](docs/entities.md) | Every type and its validation rule |
 | [How it works](docs/how-it-works.md) | Normalization, scoring, merging |
 | [Extending](docs/extending.md) | Add a country, language or industry in one file |

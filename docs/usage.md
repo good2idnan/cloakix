@@ -2,6 +2,11 @@
 
 ## Install
 
+Use Python 3.11+ for this installation. The rules engine also runs on 3.10,
+where the `ner`, `frameworks` and `pdf` extras skip their dependencies.
+Use `Masker(ner=True)` or `CLOAKIX_NER=true` on the API to require model
+loading. The default auto mode falls back to rules when Transformers is missing.
+
 ```bash
 git clone https://github.com/good2idnan/cloakix.git
 cd cloakix

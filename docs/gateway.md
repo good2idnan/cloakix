@@ -179,7 +179,7 @@ Install only the extras you use. The local example uses none of them.
 |---|---|---|
 | `.[vault]` | Pass `EncryptedSessions(path, key)` from `cloakix.gateway.encrypted` as `Gateway(policy, sessions=store)`. | SQLite with AES-256-GCM. Supply a separate random 32-byte key. Use `store.rotate(new_key)` to re-encrypt in one transaction. |
 | `.[providers]` | Pass `HTTPProvider(dialect, endpoint, model, credential=key_callback)` from `cloakix.gateway.providers` as `provider=` to `Gateway`. | Tested with local Ollama and simulated HTTP responses for `openai` (including compatible servers), `ollama`, `anthropic` and `gemini`. Text only. No tool conversations, redirects, retries or upstream streaming. |
-| `.[frameworks]` | Call `invoke_masked(policy, access, messages, runnable.invoke)` from `cloakix.gateway.frameworks`. Pass `graph=True` for a compiled LangGraph message graph. | Rebuilds text messages without client metadata and checks final assistant text. Tool results become redacted user text. Internal graph state and callbacks need separate controls. |
+| `.[frameworks]` (Python 3.11+) | Call `invoke_masked(policy, access, messages, runnable.invoke)` from `cloakix.gateway.frameworks`. Pass `graph=True` for a compiled LangGraph message graph. | Rebuilds text messages without client metadata and checks final assistant text. Tool results become redacted user text. Internal graph state and callbacks need separate controls. |
 
 Configure the full trusted provider URL on the server. Gemini includes the model
 in its URL. HTTP is allowed only on loopback. The credential callback reads

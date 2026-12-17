@@ -6,6 +6,15 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Security
+- Require Python 3.11+ for the model and framework extras to avoid the
+  affected Python 3.10 versions of filelock and orjson. Core rules remain
+  available on 3.10. Use a fresh environment when upgrading.
+- Keep weights-only model loading enabled and limit PyTorch to versions
+  before 2.16 while the Arabic checkpoint uses the older format.
+- Build the API image in stages. Run as UID 65532 without a shell, package
+  tools or SQLite. Keep the encrypted vault on a full Python installation.
+
 ### Added
 - Optional [Excel, Word and PDF copies](docs/documents.md) with local English
   OCR for simple scans. Unsupported structures can cause a file to be rejected.
