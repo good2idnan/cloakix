@@ -26,14 +26,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build --pull -t cloakix:check .
-      - name: Exercise the baked-in models without network access
+      - name: Check the packaged REST service with both models offline
         run: |
-          docker run --rm --network none -i --entrypoint python cloakix:check - <<'PY'
-          from cloakix import Masker
-          masker = Masker()
-          for sample in ("My name is Daniel Brooks.", "المريض أحمد محمد يحتاج موعدا."):
-              assert "<PERSON_" in masker.mask(sample).text
-          PY
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=128m \
+            --cap-drop ALL --security-opt no-new-privileges \
+            -i --entrypoint python cloakix:check - < scripts/check_image.py
       - name: Scan the exported image locally
         run: |
           docker image save -o "$RUNNER_TEMP/image.tar" cloakix:check
@@ -41,4 +38,4 @@ jobs:
           docker run --rm --network none -v trivy-cache:/root/.cache \
             --mount "type=bind,source=$RUNNER_TEMP/image.tar,target=/image.tar,readonly" \
             "$SCANNER" image --offline-scan --skip-db-update --skip-java-db-update \
-            --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --input /image.tar
+            --timeout 15m --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --input /image.tar
