@@ -42,9 +42,10 @@ session stores and local models. Before deployment, verify the remaining
 The [Phase 4 offline run](docs/phase-4-validation.md) passed **680 tests with
 95% coverage**. One known rare Arabic name remains an expected failure. The
 [first Phase 4 hosted run](https://github.com/good2idnan/cloakix/actions/runs/49989660666)
-and [latest run](https://github.com/good2idnan/cloakix/actions/runs/49995726264)
-stopped before GitHub assigned any runners. Both runs report the account
-billing lock, with zero job steps executed. The [local Linux and Windows
+and [latest run](https://github.com/good2idnan/cloakix/actions/runs/49996034161)
+stopped before any workflow steps executed. The latest run created 12 failed or
+cancelled jobs, and its annotations report the account billing lock. The
+[local Linux and Windows
 matrix](docs/phase-4-validation.md#pull-request-checks) passed. After the
 billing lock clears, rerun the [latest PR checks](https://github.com/good2idnan/cloakix/pull/1/checks).
 The [release checklist](#release-checks-and-phase-1-approval) tracks clean-install
@@ -543,6 +544,7 @@ selection and country-specific identifier validation have independent checklists
   - [x] Add [document CI](.github/workflows/ci.yml) and a [manual offline model and image check](.github/workflows/release-checks.yml).
   - [x] Run all 12 workflow jobs locally from the pushed Git archives on Windows and Ubuntu 26.04. Core, document packaging and gateway checks passed.
   - [x] Push the workflow and checklist follow-up and retrigger CI for commit 2795171. The [hosted run](https://github.com/good2idnan/cloakix/actions/runs/49995726264) again hit the account billing lock before any steps started.
+  - [x] Verify the rerun for commit 177c561. [Run 49996034161](https://github.com/good2idnan/cloakix/actions/runs/49996034161) ended with 12 failed or cancelled jobs and zero steps because the account billing lock remained active.
   - [x] Trace all 48 Python advisories to the obsolete filelock and orjson dependency paths. The all-extras audit after the test client update found **0 matches in 125 packages**. The [review](docs/phase-4-security-review.md) lists the affected versions and upgrade guidance.
   - [x] Review the 197 Debian package matches and remove unused components from the API image. The [final scan](docs/phase-4-security-review.md#api-container) found **45 matches across 24 advisory IDs**, down from 98 IDs. No high or critical matches remain.
   - [x] Verify all native Python extensions and both pinned models in the [read-only offline API test](scripts/check_image.py). Confirm health checks, API-key enforcement and masking.

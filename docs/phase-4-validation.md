@@ -119,7 +119,11 @@ After updating the Node 24 actions and test client, GitHub created
 [run 49995726264](https://github.com/good2idnan/cloakix/actions/runs/49995726264)
 for commit `2795171`. Its job annotations again reported the billing lock,
 with zero job steps executed. The [current PR checks](https://github.com/good2idnan/cloakix/pull/1/checks)
-show the latest status.
+show the latest status. The next run,
+[49996034161](https://github.com/good2idnan/cloakix/actions/runs/49996034161)
+for commit `177c561`, also stopped before any workflow steps ran. GitHub created
+12 failed or cancelled jobs, and the annotations again report the account
+billing lock.
 
 After pinning Node 24 actions and installing Starlette's recommended test
 client, all 12 jobs passed locally from the pushed workflow commit `e204153`.
