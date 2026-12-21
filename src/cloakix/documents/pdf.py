@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
@@ -15,6 +17,7 @@ from pypdf import PdfReader
 from reportlab.pdfgen.canvas import Canvas
 
 from ._core import DocumentError, Run
+from .pdf_layout import Line, PageWriter
 
 # PDFium's native API must not be called concurrently from multiple threads.
 _LOCK = Lock()
@@ -79,13 +82,35 @@ def _dictionary(source: Any, name: str) -> Any:
     return {}
 
 
-def _ocr(page: Any) -> str:
+def _tesseract() -> list[str]:
     exe = shutil.which("tesseract")
     if not exe:
         default = Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe")
         if not default.is_file():
             raise DocumentError("tesseract_required")
         exe = str(default)
+    command = [exe]
+    packs = Path(sys.prefix) / "share" / "tessdata"
+    if "TESSDATA_PREFIX" not in os.environ and packs.is_dir():
+        command += ["--tessdata-dir", str(packs)]
+    return command
+
+
+def installed_languages() -> list[str]:
+    from . import OCR_LANGUAGES
+
+    try:
+        result = subprocess.run(
+            [*_tesseract(), "--list-langs"], check=True, capture_output=True, timeout=5
+        )
+    except (DocumentError, OSError, subprocess.SubprocessError):
+        return []
+    available = result.stdout.decode("utf8", "replace").splitlines()
+    return [code for code in OCR_LANGUAGES if code in available]
+
+
+def _ocr(page: Any, language: str, layout: list[Line]) -> str:
+    command = _tesseract()
     with _LOCK:
         bitmap = page.render(scale=3)
         raw = BytesIO()
@@ -96,7 +121,18 @@ def _ocr(page: Any) -> str:
             bitmap.close()
     try:
         response = subprocess.run(
-            [exe, "stdin", "stdout", "-l", "eng", "--psm", "6"],
+            [
+                command[0],
+                "stdin",
+                "stdout",
+                *command[1:],
+                "-l",
+                language,
+                "--psm",
+                "6",
+                "-c",
+                "tessedit_create_tsv=1",
+            ],
             input=raw.getvalue(),
             capture_output=True,
             timeout=45,
@@ -104,10 +140,27 @@ def _ocr(page: Any) -> str:
         )
     except (OSError, subprocess.SubprocessError):
         raise DocumentError("ocr_failed") from None
-    return response.stdout.decode("utf-8").strip()
+    # Keep line geometry only. Rebuild each page without the original bitmap.
+    lines: dict[tuple[str, ...], list[str]] = {}
+    for row in response.stdout.decode("utf-8").splitlines()[1:]:
+        cols = row.split("\t", 11)
+        if len(cols) != 12:
+            raise DocumentError("ocr_failed")
+        key = tuple(cols[1:5])
+        if cols[0] == "4":
+            x, y, width, height = (int(n) / 3 for n in cols[6:10])
+            layout.append(Line(x, y + height, height, width=width))
+            lines[key] = []
+        if cols[0] == "5":
+            word = cols[-1].replace("\u200f", "").replace("\u200e", "").strip()
+            if word:
+                lines[key].append(word)
+    if not lines or any(not words for words in lines.values()):
+        raise DocumentError("ocr_failed")
+    return "\n".join(" ".join(words) for words in lines.values())
 
 
-def _plain(page: Any, rendered: Any, ocr: bool) -> str:
+def _plain(page: Any, rendered: Any, ocr: str, layout: list[Line]) -> str:
     if page.rotation or "/AA" in page or "/AF" in page:
         raise DocumentError("unsupported_layout")
     content = page.get_contents()
@@ -132,7 +185,7 @@ def _plain(page: Any, rendered: Any, ocr: bool) -> str:
             )
         ):
             raise DocumentError("unsupported_layout")
-        return _ocr(rendered)
+        return _ocr(rendered, ocr, layout)
     origin = previous = None
     for operands, op in ops:
         if op not in _TEXT_OPS or (op == b"Tr" and operands[0] != 0):
@@ -148,7 +201,16 @@ def _plain(page: Any, rendered: Any, ocr: bool) -> str:
             origin, previous = x, y
         if op in (b"Td", b"TD") and (operands[0] != 0 or operands[1] >= 0):
             raise DocumentError("unsupported_layout")
-    text = page.extract_text().strip()
+
+    def capture(value: str, cm: Any, tm: Any, font: Any, size: float) -> None:
+        if value.strip():
+            base = str((font or {}).get("/BaseFont", "")).lower()
+            style = ("B" if "bold" in base else "") + (
+                "I" if "italic" in base or "oblique" in base else ""
+            )
+            layout.append(Line(float(tm[4]), height - float(tm[5]), float(size), style))
+
+    text = page.extract_text(visitor_text=capture).strip()
     # Require the second parser to agree on the extracted sequence.
     if _read_page(rendered) != text.replace("\r\n", "\n"):
         raise DocumentError("ambiguous_text")
@@ -179,15 +241,27 @@ def _write(canvas: Canvas, text: str) -> None:
     canvas.showPage()
 
 
-def convert_pdf(data: bytes, run: Run, *, ocr: bool) -> bytes:
+def convert_pdf(data: bytes, run: Run, *, ocr: str) -> bytes:
     reader = PdfReader(BytesIO(data), strict=True)
     info = _inventory(reader)
     if info.attachments or info.interactive or info.annotations:
         raise DocumentError("unsupported_object")
+    if ocr and info.images:
+        packs = installed_languages()
+        if ocr not in packs:
+            raise DocumentError("ocr_pack_missing")
+        # Latin email addresses and IDs are common even on non-Latin pages.
+        if ocr != "eng" and "eng" in packs:
+            ocr += "+eng"
     output = BytesIO()
     canvas = Canvas(output, pagesize=(612, 792), invariant=1)
     canvas.setAuthor("Cloakix")
     expected = []
+    writer = (
+        PageWriter()
+        if run.preserve_formatting or ocr.split("+")[0] in ("ara", "urd", "hin")
+        else None
+    )
     with _LOCK:
         original = pdfium.PdfDocument(data)
     try:
@@ -196,19 +270,28 @@ def convert_pdf(data: bytes, run: Run, *, ocr: bool) -> bytes:
             with _LOCK:
                 rendered = original[i]
             try:
-                text = _plain(page, rendered, ocr)
+                layout: list[Line] = []
+                text = _plain(page, rendered, ocr, layout)
+                with _LOCK:
+                    size = rendered.get_size()
             finally:
                 with _LOCK:
                     rendered.close()
             safe = run.apply(text)
-            _write(canvas, safe)
+            if writer:
+                writer.add(safe, size, layout, run.preserve_formatting)
+            else:
+                _write(canvas, safe)
             expected.append(safe)
             run.result.records += 1
     finally:
         with _LOCK:
             original.close()
-    canvas.save()
-    result = output.getvalue()
+    if writer:
+        result = writer.finish()
+    else:
+        canvas.save()
+        result = output.getvalue()
     with _LOCK:
         check = pdfium.PdfDocument(result)
     try:
@@ -216,8 +299,11 @@ def convert_pdf(data: bytes, run: Run, *, ocr: bool) -> bytes:
             with _LOCK:
                 rendered = check[i]
             try:
-                if _read_page(rendered) != value:
+                extracted = _read_page(rendered)
+                if not extracted or (not writer and extracted != value):
                     raise DocumentError("output_mismatch")
+                if writer:
+                    writer.verify(value, extracted)
             finally:
                 with _LOCK:
                     rendered.close()

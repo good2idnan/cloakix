@@ -14,6 +14,7 @@ import threading
 import unicodedata
 from collections.abc import Iterable, Iterator, Sequence
 from itertools import islice
+from pathlib import Path
 from typing import Any
 from weakref import WeakValueDictionary
 
@@ -234,7 +235,23 @@ class TransformersNerRecognizer(Recognizer):
             w.lower() in self.vocabulary or self._common(w) for w in _WORD.findall(text[start:end])
         )
 
-    def load(self) -> None:
+    def cached_directory(self) -> Path | None:
+        """Look up the pinned snapshot without contacting the Hub."""
+        from huggingface_hub import try_to_load_from_cache
+
+        config = try_to_load_from_cache(
+            self.spec.model_id, "config.json", revision=self.spec.revision
+        )
+        if not isinstance(config, str):
+            return None
+        directory = Path(config).parent
+        if (directory / "vocab.txt").is_file() and any(
+            (directory / name).is_file() for name in ("model.safetensors", "pytorch_model.bin")
+        ):
+            return directory
+        return None
+
+    def load(self, *, local_only: bool = False) -> None:
         """Download (if needed) and load the model. Called lazily on first use."""
         if self._pipe is not None:
             return
@@ -242,13 +259,19 @@ class TransformersNerRecognizer(Recognizer):
         with _LOAD_LOCK:
             shared = _CACHE.get(key)
             if shared is None:
-                shared = _SharedPipeline(self._create_pipeline())
+                if local_only:
+                    directory = self.cached_directory()
+                    if directory is None:
+                        raise OSError("Missing local checkpoint")
+                    shared = _SharedPipeline(self._create_pipeline(directory))
+                else:
+                    shared = _SharedPipeline(self._create_pipeline())
                 _CACHE[key] = shared
             self._shared = shared
             self._lock = shared.lock
             self._pipe = shared.pipe
 
-    def _create_pipeline(self) -> Any:
+    def _create_pipeline(self, directory: Path | None = None) -> Any:
         if sys.version_info < (3, 11):
             raise ImportError(INSTALL_HINT)
         try:
@@ -270,8 +293,8 @@ class TransformersNerRecognizer(Recognizer):
         try:
             pipe = pipeline(
                 "token-classification",
-                model=self.spec.model_id,
-                revision=self.spec.revision,
+                model=str(directory) if directory else self.spec.model_id,
+                revision=None if directory else self.spec.revision,
                 aggregation_strategy="simple",
                 device=self.device,
                 stride=_STRIDE,

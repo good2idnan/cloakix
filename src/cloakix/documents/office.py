@@ -9,7 +9,11 @@ from zipfile import ZipFile
 
 from defusedxml import ElementTree as xml
 from docx import Document
+from docx.shared import Pt, RGBColor
 from openpyxl import Workbook, load_workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.styles.numbers import BUILTIN_FORMATS
+from openpyxl.utils import get_column_letter
 
 from ._core import DocumentError, Run
 
@@ -46,7 +50,50 @@ def _inspect(archive: ZipFile, run: Run) -> None:
                 raise DocumentError("unsupported_object")
 
 
-def _excel(data: bytes, run: Run) -> bytes:
+def _dimensions(archive: ZipFile, sheet: Any, target: Any) -> None:
+    # Only bounded numeric dimensions. Never import print headers, names or links.
+    root = xml.fromstring(archive.read(sheet._worksheet_path), forbid_dtd=True)
+    remaining = 16384
+    for col in root.findall("{*}cols/{*}col"):
+        start, end = int(col.get("min")), int(col.get("max"))
+        remaining -= end - start + 1
+        if remaining < 0 or not 1 <= start <= end <= 16384:
+            raise DocumentError("document_limit")
+        if "width" in col.attrib:
+            for i in range(start, end + 1):
+                target.column_dimensions[get_column_letter(i)].width = max(
+                    1, min(255, float(col.get("width")))
+                )
+    for row in root.findall("{*}sheetData/{*}row"):
+        if "ht" in row.attrib and 1 <= int(row.get("r")) <= sheet.max_row:
+            target.row_dimensions[int(row.get("r"))].height = max(1, min(409, float(row.get("ht"))))
+
+
+def _style(cell: Any, dest: Any) -> None:
+    # Custom number formats can include literal personal data.
+    if cell.number_format in BUILTIN_FORMATS.values():
+        dest.number_format = cell.number_format
+    font = cell.font
+    if font:
+        color = font.color
+        dest.font = Font(
+            bold=font.bold,
+            italic=font.italic,
+            underline=font.underline,
+            size=font.sz,
+            color=color.rgb if color and color.type == "rgb" else None,
+        )
+    align = cell.alignment
+    if align:
+        dest.alignment = Alignment(
+            horizontal=align.horizontal, vertical=align.vertical, wrap_text=align.wrap_text
+        )
+    fill = cell.fill
+    if fill and getattr(fill, "patternType", None) == "solid" and fill.fgColor.type == "rgb":
+        dest.fill = PatternFill("solid", fgColor=fill.fgColor.rgb)
+
+
+def _excel(data: bytes, run: Run, archive: ZipFile) -> bytes:
     source = load_workbook(BytesIO(data), read_only=True, data_only=False, keep_links=False)
     out = Workbook()
     out.remove(out.active)
@@ -63,6 +110,8 @@ def _excel(data: bytes, run: Run) -> bytes:
             budget -= rows * columns
             target = out.create_sheet(f"Sheet{number}")
             target.sheet_state = sheet.sheet_state
+            if run.preserve_formatting:
+                _dimensions(archive, sheet, target)
             for row in sheet.iter_rows():
                 run.check()
                 run.result.records += 1
@@ -82,6 +131,8 @@ def _excel(data: bytes, run: Run) -> bytes:
                     if isinstance(value, str) and len(value) > 32767:
                         raise DocumentError("cell_limit")
                     dest = target.cell(cell.row, cell.column, value)
+                    if run.preserve_formatting and cell.has_style:
+                        _style(cell, dest)
                     if isinstance(value, str):
                         # Text starting with an equals sign must stay literal text.
                         dest.data_type = "s"
@@ -93,7 +144,22 @@ def _excel(data: bytes, run: Run) -> bytes:
         out.close()
 
 
-def _paragraph(element: Any, run: Run) -> str:
+def _format_word(source: Any, target: Any) -> None:
+    if source is None:
+        return
+    for key, attr in (("b", "bold"), ("i", "italic"), ("u", "underline")):
+        item = source.find(_W + key)
+        if item is not None:
+            setattr(target, attr, item.get(_W + "val") not in ("false", "none", "off", "0"))
+    size = source.find(_W + "sz")
+    if size is not None and size.get(_W + "val", "").isdigit():
+        target.font.size = Pt(max(1, min(200, int(size.get(_W + "val")) / 2)))
+    color = source.find(_W + "color")
+    if color is not None and re.fullmatch("[0-9a-fA-F]{6}", color.get(_W + "val", "")):
+        target.font.color.rgb = RGBColor.from_string(color.get(_W + "val"))
+
+
+def _paragraph(element: Any, run: Run, target: Any) -> None:
     # Join split runs before scanning. Removed revisions and field instructions
     # are never copied. A field with a cached display value is removed in full.
     run.check()
@@ -113,25 +179,61 @@ def _paragraph(element: Any, run: Run) -> str:
     if any(
         node.tag in {_W + "fldChar", _W + "fldSimple", _W + "instrText"} for node in element.iter()
     ):
-        return run.apply("field", "redact")
-    parts: list[str] = []
+        target.text = run.apply("field", "redact")
+        return
+    parts: list[tuple[str, Any]] = []
 
-    def collect(node: Any) -> None:
+    def collect(node: Any, style: Any = None) -> None:
         if node.tag in {_W + "del", _W + "moveFrom"}:
             return
         if node.tag == _W + "r" and node.find(_W + "rPr/" + _W + "vanish") is not None:
             return
+        if node.tag == _W + "r":
+            style = node.find(_W + "rPr")
         if node.tag == _W + "t":
-            parts.append(node.text or "")
+            parts.append((node.text or "", style))
         elif node.tag == _W + "tab":
-            parts.append("\t")
+            parts.append(("\t", style))
         elif node.tag in {_W + "br", _W + "cr"}:
-            parts.append("\n")
+            parts.append(("\n", style))
         for child in node:
-            collect(child)
+            collect(child, style)
 
     collect(element)
-    return run.apply("".join(parts))
+    safe = run.apply("".join(text for text, _ in parts))
+    if not run.preserve_formatting:
+        target.text = safe
+        return
+    style = element.find(_W + "pPr/" + _W + "pStyle")
+    if style is not None:
+        name = style.get(_W + "val", "")
+        if name in ("Title", "Subtitle") or re.fullmatch("Heading[1-9]", name):
+            target.style = name.replace("Heading", "Heading ")
+    alignment = element.find(_W + "pPr/" + _W + "jc")
+    if alignment is not None:
+        target.alignment = {"left": 0, "center": 1, "right": 2, "both": 3}.get(
+            alignment.get(_W + "val")
+        )
+    # An identifier can span styles. Emit its replacement once at the first run.
+    edits = iter(run.edits)
+    edit = next(edits, None)
+    offset = cursor = 0
+    for text, props in parts:
+        end = offset + len(text)
+        chunk = ""
+        while edit and edit[0] < end:
+            start, cursor_end, replacement = edit
+            chunk += text[cursor - offset : start - offset] + replacement
+            cursor = cursor_end
+            edit = next(edits, None)
+        if cursor < end:
+            chunk += text[cursor - offset :]
+            cursor = end
+        if chunk:
+            _format_word(props, target.add_run(chunk))
+        offset = end
+    if target.text != safe:
+        raise DocumentError("output_mismatch")
 
 
 def _word(archive: ZipFile, run: Run) -> bytes:
@@ -147,7 +249,7 @@ def _word(archive: ZipFile, run: Run) -> bytes:
     for node in body:
         run.check()
         if node.tag == _W + "p":
-            doc.add_paragraph(_paragraph(node, run))
+            _paragraph(node, run, doc.add_paragraph())
         elif node.tag == _W + "tbl":
             rows = [r.findall(_W + "tc") for r in node.findall(_W + "tr")]
             if not rows or not rows[0] or any(len(r) != len(rows[0]) for r in rows):
@@ -157,11 +259,14 @@ def _word(archive: ZipFile, run: Run) -> bytes:
             ):
                 raise DocumentError("unsupported_layout")
             table = doc.add_table(rows=len(rows), cols=len(rows[0]))
+            if run.preserve_formatting:
+                table.style = "Table Grid"
             for source_row, target_row in zip(rows, table.rows, strict=True):
                 for cell, dest in zip(source_row, target_row.cells, strict=True):
                     if cell.find(_W + "tbl") is not None:
                         raise DocumentError("unsupported_layout")
-                    dest.text = "\n".join(_paragraph(p, run) for p in cell.findall(_W + "p"))
+                    for i, p in enumerate(cell.findall(_W + "p")):
+                        _paragraph(p, run, dest.add_paragraph() if i else dest.paragraphs[0])
         elif node.tag not in {_W + "sectPr", _W + "del", _W + "moveFrom"}:
             raise DocumentError("unsupported_layout")
 
@@ -172,9 +277,8 @@ def _word(archive: ZipFile, run: Run) -> bytes:
         if files:
             content = xml.fromstring(archive.read(files[0]), forbid_dtd=True)
             target = getattr(section, area)
-            target.paragraphs[0].text = "\n".join(
-                _paragraph(p, run) for p in content.iter(_W + "p")
-            )
+            for i, p in enumerate(content.iter(_W + "p")):
+                _paragraph(p, run, target.add_paragraph() if i else target.paragraphs[0])
     output = BytesIO()
     doc.save(output)
     return output.getvalue()
@@ -183,4 +287,4 @@ def _word(archive: ZipFile, run: Run) -> bytes:
 def convert_office(data: bytes, run: Run, kind: str) -> bytes:
     with ZipFile(BytesIO(data)) as archive:
         _inspect(archive, run)
-        return _excel(data, run) if kind == ".xlsx" else _word(archive, run)
+        return _excel(data, run, archive) if kind == ".xlsx" else _word(archive, run)

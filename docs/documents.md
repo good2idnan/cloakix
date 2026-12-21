@@ -10,6 +10,57 @@ the same extension for every format. Start with
 a synthetic copy and inspect the output before sharing it. The CLI prints
 counts on success and returns a nonzero exit code on failure.
 
+## Playground
+
+Install `python -m pip install -e ".[api,office,pdf]"` on Python 3.11+ and
+run `cloakix playground`. Open [Documents](http://127.0.0.1:8077) and drag
+files into the drop area or choose **Browse files**. Try **Mask files** on
+the sample batch first. The local server processes one file at a time.
+For **AI + Rules**, also install the NER extra and
+[cache the models](phase-4-validation.md#local-playground) before starting.
+Choose the detection language separately from the OCR language. OCR reads
+the characters on scanned pages. The selected rules and models then scan
+the resulting text. Choose one OCR language per batch of scans.
+
+**Categories** controls which detected identifiers to replace. A category
+that you turn off can appear in clear text in the output. Each matched span
+counts once under its winning category. Review **Left visible** for skipped
+matches. Credential blocking and mandatory field redactions remain active.
+Numbered tags reuse a number for matching values within a file and restart
+in the next file. Counts cover the file even when the preview is shortened.
+
+Select a row to compare the original and masked text. Previews show up to
+12,000 characters per side. Office previews show scanned values, with generic
+labels for formulas and fields. Scan previews show what OCR recognized.
+Review the complete downloads against the originals. Unsupported files and
+blocked credentials yield no download. Retry failures separately or choose
+**Download ZIP** for successful copies only. Output names such as
+`masked-01.docx` follow the order files were added.
+
+The browser accepts up to 20 files, 16 MiB each and 48 MiB total. Each
+result is limited to 16 MiB and the browser keeps at most 64 MiB of results.
+**Stop** cancels pending work. An active OCR or parser call can finish before
+cancellation takes effect. **Clear files** drops the queue and previews.
+Changing settings discards current results. Downloads remain on your machine.
+The playground scans all text values. For field selection use the CLI below.
+
+## Formatting
+
+**Keep formatting where supported** is on in the playground. For `file` and
+`batch`, pass `--preserve-formatting` or set `preserve_formatting=True` in
+Python. Cloakix rebuilds the output from masked data.
+
+- TXT retains line endings. CSV retains quoting and line endings. JSON and
+  JSONL retain whitespace and number spelling when scanning without selectors.
+- Word keeps standard headings, common alignment, emphasis, size and direct
+  RGB text colors. A replacement takes the style of its first character.
+  Simple tables get a grid. Custom styles and exact pagination can change.
+- Excel keeps column widths, row heights, basic font styles, solid RGB fills,
+  alignment and built-in number formats. Custom format literals are excluded.
+- Simple PDFs keep page dimensions and supported line positions, sizes,
+  bold and italic styles. Lines may shrink or reflow. OCR estimates line boxes.
+  No original bitmap, font program, or graphic is copied from the source.
+
 ## Choose the fields
 
 ```shell
@@ -70,7 +121,8 @@ cloakix file visits.xlsx protected.xlsx
 cloakix file notes.docx protected.docx --languages ar,en,ur,hi --regions gcc,eg,pk
 ```
 
-The writer builds a fresh copy. Keep the original in a private location.
+The writer builds a fresh copy. The table describes the default CLI behavior
+without [formatting preservation](#formatting). Keep the original in a private location.
 Check both the masking and the information lost in conversion.
 
 | Format | What the copy contains | What changes |
@@ -88,15 +140,39 @@ limits do not bound the total memory of third-party parsers.
 
 ## PDF and opt-in OCR
 
-Use Python 3.11+ and `python -m pip install -e ".[pdf]"`. The supported
-subset is simple, upright, single-column Latin text that fits the output
-page. The broader language support for text files does not carry over to
-PDF output. For scans, install Tesseract separately with English data and
-make the executable available on a trusted PATH.
+Use Python 3.11+ and `python -m pip install -e ".[pdf]"`. Digital PDFs must
+have simple, upright, single-column text with consistent extraction. For
+scans, install Tesseract separately on a trusted PATH and add the required
+[language packs](https://github.com/tesseract-ocr/tessdata_fast).
+The playground lists installed packs. Use Tesseract's standard location,
+place the packs in `share/tessdata` under the active Python environment,
+or set `TESSDATA_PREFIX` to the directory containing the traineddata files.
+
+| Language | Tesseract code |
+|---|---|
+| English and Latin-script Roman Urdu | `eng` |
+| Arabic | `ara` |
+| Urdu | `urd` |
+| Hindi | `hin` |
+| French | `fra` |
+| German | `deu` |
+| Spanish | `spa` |
+
+Install English alongside the selected language to help read Latin email
+addresses. Roman Urdu uses English character recognition and Urdu detection
+rules. Include `ur` in CLI `--languages` for Roman Urdu. The SDK accepts
+`ocr="ara"` and other listed codes. Configure the SDK detection policy
+separately. CLI `--ocr-language` adds the corresponding language to detection.
+For Arabic, Urdu and Hindi, provide fonts that support the script. Cloakix
+looks for Arial and Nirmala UI on Windows or Noto and DejaVu on Linux.
+Set `CLOAKIX_FONT_ARABIC`, `CLOAKIX_FONT_HINDI` or `CLOAKIX_FONT_LATIN`
+to trusted local font paths to override these choices.
 
 ```shell
 cloakix file letter.pdf protected.pdf
 cloakix file scan.pdf transcript.pdf --ocr
+cloakix file scan.pdf protected.pdf --ocr-language ara --preserve-formatting
+cloakix batch scans protected --ocr-language hin --workers 1 --preserve-formatting
 ```
 
 ```python
@@ -109,18 +185,22 @@ print(info.pages, info.metadata_fields, info.annotations, info.attachments, info
 The inventory describes top-level structures and page resources. It is
 not a complete forensic analysis. The reader compares extracted digital text
 with PDFium, masks the text and writes a **new text-only PDF**. It extracts
-the output again to verify the expected text. Source objects, graphics,
+the output again to check the text. Shaping can change extraction order
+in Arabic, Urdu and Hindi. For those pages the check covers nonempty text,
+glyph availability and redaction counts. Review the rendered pages.
+Source objects, graphics,
 original fonts and metadata are discarded. Unsupported glyphs, inconsistent
 extraction, attachments, annotations, forms and complex layouts can stop
 the conversion. Limits include 50 pages, 1,200 points per input dimension
-and 50 lines of up to 528 points each in 11-point Helvetica per output page.
+and 50 lines per page. The simple Latin writer uses up to 528 points per
+line in 11-point Helvetica.
 
-Scans are rejected by default. With `--ocr`, a simple single-image page
-can be transcribed locally using English Tesseract with a 45-second timeout
+Scans are rejected by default. Use `--ocr` for English or `--ocr-language`
+to select a pack for simple single-image pages. The timeout is 45 seconds
 per page. The output omits the original image. OCR may misread a character
 and leave an identifier undetected. Compare every page against its original
-and review the full transcript before sharing. Reject mixed text/image
-layouts and use a separate process for non-English scans.
+and review the full transcript before sharing. Mixed text/image layouts
+are unsupported.
 
 ## Directory jobs
 

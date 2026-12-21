@@ -123,3 +123,64 @@ def test_ocr_returns_fresh_text_only(tmp_path):
     assert inspect_pdf(dst).images == 0
     text = pdf.PdfReader(dst).pages[0].extract_text()
     assert "nora" not in text and "[REDACTED]" in text
+
+
+def test_keep_pdf_position_and_type(tmp_path):
+    from reportlab.pdfgen.canvas import Canvas
+
+    src, dst = tmp_path / "in.pdf", tmp_path / "out.pdf"
+    canvas = Canvas(str(src), pagesize=(420, 600))
+    canvas.setFont("Helvetica-Bold", 17)
+    canvas.drawString(55, 500, "Contact " + MARK)
+    canvas.save()
+    mask_file(src, dst, preserve_formatting=True)
+    page = pdf.PdfReader(dst).pages[0]
+    assert tuple(page.mediabox)[2:] == (420, 600)
+    assert page.extract_text().strip() == "Contact [REDACTED]"
+    assert b"55.00 500.00" in page.get_contents().get_data()
+    assert any("Bold" in f.get_object()["/BaseFont"] for f in page["/Resources"]["/Font"].values())
+
+
+@pytest.mark.parametrize(
+    "lang,word",
+    [
+        ("eng", "Contact"),
+        ("fra", "Courrier"),
+        ("deu", "Kontakt"),
+        ("spa", "Correo"),
+        ("ara", "مرحبا بالعالم"),
+        ("hin", "नमस्ते दुनिया"),
+        ("urd", "خوش آمدید"),
+    ],
+)
+def test_language_scan_with_latin_email(tmp_path, lang, word):
+    from reportlab.lib.utils import ImageReader
+    from reportlab.pdfgen.canvas import Canvas
+
+    from cloakix.documents.pdf import installed_languages
+    from cloakix.documents.pdf_layout import Line, PageWriter
+
+    if not {lang, "eng"}.issubset(installed_languages()):
+        pytest.skip("language packs not installed")
+    page = PageWriter()
+    try:
+        page.add(word + "\n" + MARK, (540, 200), [Line(40, 70, 28), Line(40, 135, 24)], True)
+    except DocumentError as error:
+        if str(error) == "font_required":
+            pytest.skip("script font missing")
+        raise
+    src, dst = tmp_path / "scan.pdf", tmp_path / "out.pdf"
+    doc = pdfium.PdfDocument(page.finish())
+    try:
+        image = doc[0].render(scale=3).to_pil()
+        canvas = Canvas(str(src), pagesize=(540, 200))
+        canvas.drawImage(ImageReader(image), 0, 0, width=540, height=200)
+        canvas.save()
+    finally:
+        doc.close()
+    result = mask_file(src, dst, ocr=lang, preserve_formatting=True)
+    assert result.replacements >= 1
+    masked = pdf.PdfReader(dst).pages[0]
+    assert not masked.images
+    assert "nora" not in masked.extract_text()
+    assert "REDACTED" in masked.extract_text()

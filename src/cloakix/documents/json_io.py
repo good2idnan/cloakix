@@ -70,9 +70,43 @@ def _visit(value: Any, paths: Paths, matched: set[str], run: Run, depth: int = 0
     return value
 
 
+def _formatted(text: str, result: Any) -> str:
+    """Retain whitespace and numeric spelling in a scan of all string values."""
+    values: list[str] = []
+
+    def collect(node: Any) -> None:
+        if isinstance(node, str):
+            values.append(node)
+        elif isinstance(node, (list, dict)):
+            for child in node.values() if isinstance(node, dict) else node:
+                collect(child)
+
+    collect(result)
+    decoder = json.JSONDecoder()
+    parts: list[str] = []
+    cursor = pos = index = 0
+    # The source was already validated, including duplicate keys. Skip key tokens.
+    colon = re.compile(r"\s*:")
+    while (start := text.find('"', pos)) != -1:
+        original, pos = decoder.raw_decode(text, start)
+        if colon.match(text, pos):
+            continue
+        replacement = values[index]
+        index += 1
+        if replacement != original:
+            parts.extend((text[cursor:start], json.dumps(replacement, ensure_ascii=False)))
+            cursor = pos
+    parts.append(text[cursor:])
+    formatted = "".join(parts)
+    if index != len(values) or json.loads(formatted) != result:
+        raise DocumentError("output_mismatch")
+    return formatted
+
+
 def write_json(source: TextIO, target: IO[str], run: Run, *, lines: bool) -> None:
     paths = {name: _steps(name) for name in run.actions}
     matched: set[str] = set()
+    preserve = run.preserve_formatting and not run.actions
 
     def record(text: str) -> None:
         run.check()
@@ -85,14 +119,18 @@ def write_json(source: TextIO, target: IO[str], run: Run, *, lines: bool) -> Non
             parse_constant=_invalid_number,
         )
         result = _visit(data, paths, matched, run)
-        json.dump(result, target, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+        if preserve:
+            target.write(_formatted(text, result))
+        else:
+            json.dump(result, target, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
         run.result.records += 1
 
     if lines:
         reader = Lines(source, run)
         for line in reader:
             record(line)
-            target.write("\n")
+            if not preserve:
+                target.write("\n")
             reader.remaining = MAX_RECORD
     else:
         record(source.read(MAX_JSON + 1))

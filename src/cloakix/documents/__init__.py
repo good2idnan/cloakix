@@ -9,6 +9,7 @@ from io import TextIOWrapper
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from threading import Event
+from typing import TextIO
 
 from cloakix.gateway import Policy
 from cloakix.masker import Masker
@@ -24,12 +25,21 @@ _BINARY = {".xlsx", ".docx", ".pdf"}
 FORMATS = {".txt", ".csv", ".json", ".jsonl"} | _BINARY
 
 
-def _convert(src: Path, kind: str, run: Run, ocr: bool) -> bytes:
+OCR_LANGUAGES = ("eng", "ara", "urd", "hin", "fra", "deu", "spa")
+
+
+def _ocr_language(ocr: bool | str) -> str:
+    if isinstance(ocr, bool):
+        return "eng" if ocr else ""
+    if isinstance(ocr, str) and ocr in OCR_LANGUAGES:
+        return ocr
+    raise DocumentError("invalid_ocr")
+
+
+def _convert(data: bytes, kind: str, run: Run, ocr: str) -> bytes:
     if run.actions:
         raise DocumentError("selectors_not_supported")
     try:
-        with src.open("rb") as stream:
-            data = stream.read(16 * 1024 * 1024 + 1)
         if len(data) > 16 * 1024 * 1024:
             raise DocumentError("document_limit")
         if kind == ".pdf":
@@ -51,6 +61,19 @@ def _convert(src: Path, kind: str, run: Run, ocr: bool) -> bytes:
         raise DocumentError("invalid_document") from None
 
 
+def _write_text(reader: TextIO, text: TextIO, kind: str, run: Run) -> None:
+    if reader.read(1) == "\ufeff":
+        text.write("\ufeff")
+    else:
+        reader.seek(0)
+    if kind == ".txt":
+        write_text(reader, text, run)
+    elif kind == ".csv":
+        write_csv(reader, text, run)
+    else:
+        write_json(reader, text, run, lines=kind == ".jsonl")
+
+
 def mask_file(
     source: str | Path,
     destination: str | Path,
@@ -58,7 +81,8 @@ def mask_file(
     fields: FilePolicy = _DEFAULT_FIELDS,
     policy: Policy | None = None,
     cancel: Event | None = None,
-    ocr: bool = False,
+    ocr: bool | str = False,
+    preserve_formatting: bool = False,
 ) -> FileResult:
     """Mask a supported document into a new file of the same format.
 
@@ -69,11 +93,13 @@ def mask_file(
     kind = src.suffix.lower()
     if kind not in FORMATS or dst.suffix.lower() != kind:
         raise DocumentError("unsupported_format")
-    if type(ocr) is not bool or (ocr and kind != ".pdf"):
+    language = _ocr_language(ocr)
+    if language and kind != ".pdf":
         raise DocumentError("invalid_ocr")
     if not isinstance(fields, FilePolicy):
         raise DocumentError("invalid_policy")
     run = Run(fields, policy if policy is not None else Policy(Masker(ner=False)), cancel)
+    run.preserve_formatting = preserve_formatting
     run.check()
     temp = None
     try:
@@ -84,21 +110,13 @@ def mask_file(
         with NamedTemporaryFile(delete=False, prefix=".cloakix-", dir=dst.parent) as writer:
             temp = Path(writer.name)
             if kind in _BINARY:
-                writer.write(_convert(src, kind, run, ocr))
+                with src.open("rb") as stream:
+                    writer.write(_convert(stream.read(16 * 1024 * 1024 + 1), kind, run, language))
             else:
                 with src.open("r", encoding="utf-8", newline="") as reader:
                     text = TextIOWrapper(writer.file, encoding="utf-8", newline="")
                     try:
-                        if reader.read(1) == "\ufeff":
-                            text.write("\ufeff")
-                        else:
-                            reader.seek(0)
-                        if kind == ".txt":
-                            write_text(reader, text, run)
-                        elif kind == ".csv":
-                            write_csv(reader, text, run)
-                        else:
-                            write_json(reader, text, run, lines=kind == ".jsonl")
+                        _write_text(reader, text, kind, run)
                     finally:
                         text.detach()
             writer.flush()

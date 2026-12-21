@@ -41,6 +41,7 @@ jobs:
       - run: pip install -e ".[dev,office,pdf,vault]" hatchling uv
       - run: python -m pytest -q tests/test_documents.py tests/test_document_batch.py tests/test_office.py tests/test_pdf.py tests/test_playground.py
       - run: node --check src/cloakix/playground/static/app.js
+      - run: node --check src/cloakix/playground/static/documents.js
       - run: python scripts/check_release.py
 
   gateway:

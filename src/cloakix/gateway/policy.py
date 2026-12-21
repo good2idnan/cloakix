@@ -78,6 +78,7 @@ class Decision:
     action: Action
     types: frozenset[str]
     on_return: Action = "mask"
+    primary: str = ""
 
 
 class Policy:
@@ -152,5 +153,7 @@ class Policy:
                 output = self.rules["output"].get(item.type)
                 if output and item.score >= output.threshold:
                     on_return = max(on_return, output.action, key=_ACTIONS.index)
-            result.append(Decision(span.start, span.end, action, frozenset(kinds), on_return))
+            result.append(
+                Decision(span.start, span.end, action, frozenset(kinds), on_return, span.type)
+            )
         return result

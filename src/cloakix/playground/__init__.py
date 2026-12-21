@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-from collections import Counter
 from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import Literal
 
 from fastapi import FastAPI, Request, Response
 from fastapi.concurrency import run_in_threadpool
@@ -14,46 +12,39 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from cloakix import Masker
-from cloakix.api.gateway import Strict, _body
-from cloakix.gateway import GatewayError, Policy
-from cloakix.operators import Replacer
+from cloakix.api.gateway import _body
+from cloakix.documents import DocumentError
+from cloakix.gateway import GatewayError
+
+from .detection import Engine, Session, Settings
+from .documents import register
 
 _ASSETS = Path(__file__).parent / "static"
 
 
-class Sample(Strict):
+class Sample(Settings):
     text: str = Field(min_length=1, max_length=20_000)
-    operator: Literal["redact", "type", "tag"] = "redact"
 
 
-def _mask(policy: Policy, sample: Sample) -> dict[str, object]:
-    counts: Counter[str] = Counter()
-    parts: list[str] = []
-    position = 0
-    replace = Replacer(sample.operator)
-    for match in policy.decisions(sample.text, "input"):
-        if match.action == "block":
-            raise GatewayError("blocked", 403)
-        kind = min(match.types, key=lambda t: policy.masker._ranks.get(t, 999))
-        counts[kind] += 1
-        parts.append(sample.text[position : match.start])
-        parts.append(replace(kind, sample.text[match.start : match.end]))
-        position = match.end
-    parts.append(sample.text[position:])
-    return {"masked_text": "".join(parts), "counts": dict(counts)}
+def _mask(engine: Engine, sample: Sample) -> dict[str, object]:
+    session = Session(engine.policy(sample), sample)
+    try:
+        masked = session.apply(sample.text)
+    except DocumentError as error:
+        if str(error) == "policy_blocked":
+            raise GatewayError("blocked", 403) from None
+        raise GatewayError("unavailable", 503) from None
+    return {"masked_text": masked, **session.summary()}
 
 
 def create_app() -> FastAPI:
     app = FastAPI(openapi_url=None, redirect_slashes=False)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
-    policy = Policy(
-        Masker(
-            ner=False,
-            languages=["en", "ar", "ur", "hi", "fr", "de", "es"],
-            regions=["gcc", "eg", "pk"],
-        )
-    )
+    engine = Engine()
+
+    @app.get("/api/detection")
+    def detection() -> dict[str, object]:
+        return engine.status()
 
     @app.middleware("http")
     async def local(
@@ -82,14 +73,15 @@ def create_app() -> FastAPI:
     async def mask(request: Request) -> JSONResponse:
         try:
             body = await _body(request, Sample)
-            return JSONResponse(await run_in_threadpool(_mask, policy, body))
+            return JSONResponse(await run_in_threadpool(_mask, engine, body))
         except GatewayError as exc:
             return JSONResponse(
-                {"error": "blocked" if exc.status == 403 else "invalid_request"},
+                {"error": exc.code if exc.status in (403, 503) else "invalid_request"},
                 status_code=exc.status,
             )
         except Exception:
             return JSONResponse({"error": "unavailable"}, status_code=503)
 
+    register(app, engine)
     app.mount("/static", StaticFiles(directory=_ASSETS))
     return app

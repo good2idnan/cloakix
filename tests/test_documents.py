@@ -17,6 +17,20 @@ MAIL = "jose@example.org"
 HIDDEN = "[REDACTED]"
 
 
+@pytest.mark.parametrize(
+    "kind,content",
+    [
+        ("csv", '"title",body\n"open","contact jose@example.org"\r\n"multi\nline","""ok"""'),
+        ("json", '{\r\n    "key" : [ "jose@example.org", 1.00, {"a": "ok"} ]\r\n}\n'),
+        ("jsonl", '  {"mail":"jose@example.org"}\r\n{"name":"ok"}'),
+    ],
+)
+def test_keep_record_formatting(tmp_path, kind, content):
+    src, dst = paths(tmp_path, kind, content)
+    mask_file(src, dst, preserve_formatting=True)
+    assert dst.read_bytes().decode() == content.replace(MAIL, HIDDEN)
+
+
 def paths(folder, extension, content):
     src, dst = (folder / f"{name}.{extension}" for name in ("source", "masked"))
     src.write_bytes(content if isinstance(content, bytes) else content.encode("utf-8"))

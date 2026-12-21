@@ -2,7 +2,7 @@
 
 ## Four-phase plan
 
-Updated 21 December 2026. **Phase 4 merged into `main` through
+Updated 21 December 2026. **The initial Phase 4 implementation merged into `main` through
 [pull request #1](https://github.com/good2idnan/cloakix/pull/1).
 The local workflow matrix passes. Hosted verification remains open.** Phase 3
 language pilots continue separately. Each phase links to its task list and
@@ -20,8 +20,10 @@ acceptance criteria.
 Use `cloakix file visits.csv masked.csv --redact account --scan notes` on a
 synthetic CSV. This removes the entire account field and detects identifiers in
 notes. Other columns pass through. Follow the [file guide](docs/documents.md)
-for nested paths, Office copies, PDF limits, English OCR and the memory benchmark.
-Run `cloakix playground` with the API extra to try the eight language examples.
+for nested paths, Office copies, PDF limits, multilingual OCR and the memory benchmark.
+Follow the [playground setup](docs/phase-4-validation.md#local-playground) for
+the API, Office, PDF and optional NER extras. Open **Documents**
+to compare file previews or **Text** to try the eight language examples.
 
 ### Phase 2 milestone
 
@@ -39,8 +41,8 @@ session stores and local models. Before deployment, verify the remaining
 
 ### Before the next release
 
-The [Phase 4 offline run](docs/phase-4-validation.md) passed **680 tests with
-95% coverage**. One known rare Arabic name remains an expected failure. The
+The [document playground follow-up](docs/phase-4-validation.md#document-playground-checks)
+passed **711 tests with 95% coverage**. One known rare Arabic name remains an expected failure. The
 [local Linux and Windows matrix](docs/phase-4-validation.md#pull-request-checks)
 passed. An account billing lock stopped the
 [PR rerun](https://github.com/good2idnan/cloakix/actions/runs/49996554447/attempts/2)
@@ -531,12 +533,23 @@ selection and country-specific identifier validation have independent checklists
   - [x] Join split Word runs, scan paragraphs, simple tables, headers, footers and inserted text. Discard deletions, comments and original metadata. Reject embedded media and unsupported layouts.
 - [x] **D3** Add [text-only PDF reconstruction](src/cloakix/documents/pdf.py) for simple Latin text pages. Inventory metadata, attachments and image objects. [Reopen, extract and compare rendered pixels](tests/test_pdf.py). Refuse annotations, attachments and unsupported layouts.
   - [x] Keep scans disabled by default. Test opt-in local Tesseract English OCR on a single-image page and visually inspect the reconstructed output.
-  - [ ] Evaluate other OCR languages and complex layouts on separate reviewed fixtures.
+  - [x] Exercise English, Arabic, Urdu, Hindi, French, German and Spanish OCR on synthetic scans mixed with Latin email addresses. Combine the selected pack with English when installed.
+  - [ ] Evaluate OCR accuracy on independently reviewed scans, including Roman Urdu. Complex and mixed page layouts remain unsupported.
 - [x] **D4** Complete bounded batch execution and deployment guidance.
   - [x] Add single-file cancellation, atomic publication and aggregate counts without input text or paths.
   - [x] [Bounded directory jobs](src/cloakix/documents/batch.py) and CLI with per-worker backpressure, bounded I/O retries, cancellation and aggregate counts. [Tests](tests/test_document_batch.py) verify partial success and no overwrite.
   - [x] Document [operating limits and deployment guidance](docs/documents.md#directory-jobs).
 - [x] **D5** Ship a [loopback playground](src/cloakix/playground) with local assets and synthetic examples. The sibling project lacked a separate license, so the packaged UI is a fresh implementation. Checked desktop and mobile layouts, all eight examples and clearing input.
+  - [x] Add [document processing](docs/documents.md#playground) with drag and drop, file selection, bounded original and masked text previews, and individual downloads.
+  - [x] Show batch progress, allow stopping and retries, and build ZIPs in the browser with generated names for successful results only.
+  - [x] List installed OCR packs and offer opt-in scan recognition. Add the same language choices to the CLI and SDK.
+  - [x] Preserve [supported formatting](docs/documents.md#formatting) in data files, Word, Excel and simple PDFs. Verify split-run masking, workbook styles, PDF geometry and OCR output.
+  - [x] Verify all seven formats, a malformed file, downloads and preview clearing in Chrome. Check desktop and mobile layouts. Record [local results](docs/phase-4-validation.md#document-playground-checks).
+  - [x] Share **AI + Rules** and **Rules Only** across both tabs. Show the local model status and stop on a failed AI load.
+  - [x] Add automatic, Arabic + English and individual language profiles, 20 selectable categories and counts for masked and skipped matches.
+  - [x] Add color highlights, redaction, identifier types and per-file numbered tags. Keep credential blocking active for every selection.
+  - [x] Add setup instructions and two [README screenshots](README.md) with synthetic Arabic and English examples.
+  - [x] Verify all eight language examples and a seven-format batch with cached models in Chrome. Check that changing settings invalidates old downloads.
 - [ ] **D6** Verify the release with R2, an approved publishing identity and artifact review.
   - [x] [Build and install](scripts/check_release.py) a wheel and the wheel rebuilt from the source archive in separate clean environments. Compare contents, record hashes and license metadata and exercise a disposable local signature.
   - [x] Audit dependencies and scan the local Docker image. Record [findings and scope](docs/phase-4-validation.md#release-checks).

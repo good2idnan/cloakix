@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from collections.abc import Sequence
 
@@ -25,6 +26,22 @@ def _utf8_stdout() -> None:
 
 def _split(value: str) -> list[str]:
     return [v.strip() for v in value.split(",") if v.strip()]
+
+
+def _document_languages(args: argparse.Namespace) -> list[str]:
+    languages = _split(args.languages)
+    code = {
+        "eng": "en",
+        "ara": "ar",
+        "hin": "hi",
+        "urd": "ur",
+        "fra": "fr",
+        "deu": "de",
+        "spa": "es",
+    }.get(args.ocr_language)
+    if code and code not in languages:
+        languages.append(code)
+    return languages
 
 
 def _cmd_mask(args: argparse.Namespace) -> int:
@@ -57,14 +74,19 @@ def _cmd_file(args: argparse.Namespace) -> int:
     try:
         fields = FilePolicy(scan=tuple(args.scan), redact=tuple(args.redact), link=args.link)
         detector = Masker(
-            languages=_split(args.languages),
+            languages=_document_languages(args),
             regions=_split(args.regions),
             domains=_split(args.domains),
             ner=args.ner or args.multilingual_ner,
             multilingual_ner=args.multilingual_ner,
         )
         result = mask_file(
-            args.source, args.destination, fields=fields, policy=Policy(detector), ocr=args.ocr
+            args.source,
+            args.destination,
+            fields=fields,
+            policy=Policy(detector),
+            ocr=args.ocr_language or args.ocr,
+            preserve_formatting=args.preserve_formatting,
         )
     except DocumentError as exc:
         print(f"File masking failed ({exc})", file=sys.stderr)
@@ -89,7 +111,7 @@ def _cmd_batch(args: argparse.Namespace) -> int:
 
         def factory() -> Policy:
             return Policy(
-                Masker(ner=False, languages=_split(args.languages), regions=_split(args.regions))
+                Masker(ner=False, languages=_document_languages(args), regions=_split(args.regions))
             )
 
         factory()
@@ -100,7 +122,8 @@ def _cmd_batch(args: argparse.Namespace) -> int:
             policy_factory=factory,
             workers=args.workers,
             retries=args.retries,
-            ocr=args.ocr,
+            ocr=args.ocr_language or args.ocr,
+            preserve_formatting=args.preserve_formatting,
         )
     except (ValueError, OSError) as exc:
         reason = str(exc) if isinstance(exc, DocumentError) else "invalid_configuration"
@@ -111,6 +134,9 @@ def _cmd_batch(args: argparse.Namespace) -> int:
 
 
 def _cmd_playground(args: argparse.Namespace) -> int:
+    # The dedicated loopback process only opens snapshots prepared by download-models.
+    os.environ["HF_HUB_OFFLINE"] = "1"
+    os.environ["HF_HUB_DISABLE_TELEMETRY"] = "1"
     try:
         import uvicorn
 
@@ -180,7 +206,11 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true", help="print masked text and entities as JSON")
     p.set_defaults(func=_cmd_mask)
 
+    from cloakix.documents import OCR_LANGUAGES
+
     p = sub.add_parser("file", help="mask a text, data, Office or PDF file locally")
+    p.add_argument("--ocr-language", choices=OCR_LANGUAGES, help="enable OCR with this pack")
+    p.add_argument("--preserve-formatting", action="store_true")
     p.add_argument(
         "--ocr", action="store_true", help="allow offline English OCR for scanned PDF pages"
     )
@@ -198,6 +228,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.set_defaults(func=_cmd_file)
 
     p = sub.add_parser("batch", help="mask a directory of files locally using bounded workers")
+    p.add_argument("--ocr-language", choices=OCR_LANGUAGES, help="enable OCR with this pack")
+    p.add_argument("--preserve-formatting", action="store_true")
     p.add_argument("source")
     p.add_argument("destination")
     p.add_argument("--workers", type=int, default=2)

@@ -60,6 +60,8 @@ pdf = [
   "reportlab>=4,<6; python_version >= '3.11'",
   "pypdfium2>=5,<6; python_version >= '3.11'",
   "pillow>=13; python_version >= '3.11'",
+  "fpdf2>=2.9,<3; python_version >= '3.11'",
+  "uharfbuzz>=0.45,<1; python_version >= '3.11'",
 ]
 all = ["cloakix[ner,api]"]
 dev = [

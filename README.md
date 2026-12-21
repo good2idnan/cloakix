@@ -82,11 +82,36 @@ masker.mask("میرا نام علی خان ہے۔ موبائل 0300 1234567").te
 
 **Try the local playground**
 
-Run `cloakix playground` with the API extra installed and open
-[127.0.0.1:8077](http://127.0.0.1:8077). Try synthetic examples in Arabic,
-English, Urdu, Roman Urdu, Hindi, French, German and Spanish. The playground
-uses local rules and shows the masked text and counts. See the
-[walkthrough](docs/phase-4-validation.md#local-playground).
+From a checkout on Python 3.11+, install the extras and cache the three
+pinned models once. The playground runs on your machine.
+
+```shell
+python -m pip install -e ".[api,office,pdf,ner]"
+cloakix download-models --languages ar,en,ur,hi,fr,de,es --multilingual-ner
+cloakix playground
+```
+
+Open [127.0.0.1:8077](http://127.0.0.1:8077). **AI + Rules** combines local
+named entity recognition with rules for identifiers such as phones, emails,
+medical records and national IDs. The browser defaults to this mode when all
+three models are cached. For **Rules Only**, omit `ner` and skip the download.
+If an AI model fails to load, the playground stops and lets you choose a mode.
+
+In **Text**, try Arabic, English, Urdu, Roman Urdu, Hindi, French, German or
+Spanish. Use **Auto** for mixed text or select a language. Choose redaction,
+numbered tags or identifier types, then press **Mask text**. Both tabs show
+counts by category. All [20 categories](src/cloakix/entities.py) start selected.
+Unchecked categories can remain visible in the output.
+
+![Text playground masking English and Arabic names, a location, a date, an email and a phone number](docs/assets/playground-text.png)
+
+In **Documents**, drop files or choose **Try a sample batch**, then **Mask files**.
+Select each row to review the original and masked text. Download a single copy
+or a ZIP of successful files. Review the complete outputs before sharing.
+See the [walkthrough](docs/phase-4-validation.md#local-playground) and
+[OCR setup and format limits](docs/documents.md#playground).
+
+![Document playground showing two completed files, category counts, previews and downloads](docs/assets/playground-documents.png)
 
 **Local files and folders**
 
@@ -102,9 +127,11 @@ folder outside the input directory.
 
 On Python 3.11+, run `pip install -e ".[office,pdf]"` to add XLSX, DOCX and
 simple Latin-text PDF support. For example, run `cloakix file notes.docx copy.docx`.
-These copies lose formatting. Excel formulas are redacted. Scans need local
-English Tesseract and explicit `--ocr`. Check the [format limits](docs/documents.md)
-and review every output before sharing.
+Use `--preserve-formatting` to keep supported formatting. The playground enables
+this by default. Excel formulas are redacted. For scanned PDFs, install
+[Tesseract and language packs](docs/documents.md#pdf-and-opt-in-ocr), then
+choose the language or pass e.g. `--ocr-language ara`. Review each output
+before sharing. OCR can miss identifiers.
 
 **REST API (Docker)**
 
@@ -175,7 +202,7 @@ Cloakix combines **rules** and **AI models**:
 | Model runtime | Hugging Face Transformers + PyTorch, CPU in Docker | `[ner]`, Python 3.11+ |
 | REST API and local playground | FastAPI · Uvicorn | `[api]` |
 | Excel and Word | openpyxl · python-docx · defusedxml | `[office]` |
-| PDF | pypdf · PDFium · ReportLab · Pillow | `[pdf]`, Python 3.11+ |
+| PDF | pypdf · PDFium · ReportLab · Pillow · fpdf2 · HarfBuzz | `[pdf]`, Python 3.11+ |
 
 Without the models, Cloakix still runs on rules alone. Names are then found only after titles
 such as `الدكتور` or `Dr.`, after relatives and staff (`ابني`, `موظف`) and in sign-offs. [How it works →](docs/how-it-works.md)
@@ -205,7 +232,7 @@ Results on synthetic data are a starting point. Always evaluate on a sample of y
 | [Custom packs](docs/custom-packs.md) | Add your own identifiers without changing Cloakix |
 | [REST API](docs/api.md) | Endpoints, Docker, configuration |
 | [Experimental privacy gateway](docs/gateway.md) | Try local chat with masked messages and optional one-time restoration |
-| [Local files and batches](docs/documents.md) | TXT, CSV, JSON, JSON Lines, XLSX, DOCX, PDF and optional English OCR |
+| [Local files and batches](docs/documents.md) | TXT, CSV, JSON, JSON Lines, XLSX, DOCX, PDF and optional multilingual OCR |
 | [Phase 4 checks](docs/phase-4-validation.md) | Playground, architecture, package checks and [dependency review](docs/phase-4-security-review.md) |
 | [Supported identifiers](docs/entities.md) | Every type and its validation rule |
 | [How it works](docs/how-it-works.md) | Normalization, scoring, merging |

@@ -16,11 +16,14 @@ uses [Semantic Versioning](https://semver.org/).
   tools or SQLite. Keep the encrypted vault on a full Python installation.
 
 ### Added
-- Optional [Excel, Word and PDF copies](docs/documents.md) with local English
-  OCR for simple scans. Unsupported structures can cause a file to be rejected.
+- Optional [Excel, Word and PDF copies](docs/documents.md) with local OCR for
+  seven languages and preservation of supported formatting. Unsupported
+  structures can cause a file to be rejected.
 - `cloakix batch` for bounded directory processing with aggregate reporting.
 - A [loopback playground](docs/phase-4-validation.md#local-playground) with
-  local rules and eight synthetic language examples.
+  local AI and rules, model status, eight synthetic language examples,
+  20 selectable categories, per-category counts, document drag and drop,
+  side-by-side text previews, batch progress and individual or ZIP downloads.
 - Offline release rehearsal, package inventory and document CI checks.
 
 ## [0.2.0] - 2026-12-16

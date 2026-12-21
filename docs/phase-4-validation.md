@@ -6,14 +6,36 @@ inputs. They do not establish detection accuracy on customer documents.
 
 ## Local playground
 
-From the checkout, install `python -m pip install -e ".[api]"`, run
-`cloakix playground` and open [127.0.0.1:8077](http://127.0.0.1:8077).
-Use `--port` to select a different local port. Pick an example, choose
+From the checkout on Python 3.11+, prepare the local models before starting.
+
+```shell
+python -m pip install -e ".[api,office,pdf,ner]"
+cloakix download-models --languages ar,en,ur,hi,fr,de,es --multilingual-ner
+cloakix playground
+```
+
+Open [127.0.0.1:8077](http://127.0.0.1:8077).
+Use `--port` to select a different local port. In **Documents**, select
+**Try a sample batch** and **Mask files**. Compare the two text previews,
+then download one copy or the ZIP. See [limits and OCR setup](documents.md#playground).
+In **Text**, pick an example, choose
 redaction, numbered tags or types, and press **Mask text** or **Ctrl+Enter**.
 
-The UI uses local assets and rules for Arabic, English, Urdu, Roman Urdu,
-Hindi, French, German and Spanish. Urdu and Roman Urdu share the `ur` code.
-The app accepts up to 20,000 characters. It returns masked text and counts.
+**Auto** enables all the language packs. **Arabic + English** limits detection
+to those packs. The English BERT and Arabic CAMeLBERT checkpoints handle their
+respective languages. Urdu, Roman Urdu, Hindi, French, German and Spanish use
+one shared experimental multilingual DistilBERT checkpoint alongside their rules.
+Accuracy varies by language and context.
+
+**Cached** means the pinned files are present. The first AI scan loads the
+selected models. A failed load stops the scan. If the full set is unavailable
+at startup, the browser selects **Rules Only**. To use a subset, select a
+language with a cached model and switch to **AI + Rules**. For a lightweight
+setup omit the NER extra and the download command. The local JSON endpoints
+default to rules when the caller omits `mode`.
+
+Both tabs share detection settings. Changing them clears previous results.
+The text tab accepts up to 20,000 characters. It returns masked text and counts.
 It has no history, external endpoint setting or persistent browser store.
 Avoid real personal data. Undetected text can remain in the result. **Clear**
 removes the current input and result. Clipboard copies are outside the app.
@@ -22,6 +44,35 @@ The sibling UI had no separate license file. The packaged implementation
 uses this repository's mark and new UI code. Browser checks covered desktop
 and phone layouts, all eight examples, clearing input and keyboard masking.
 The test observed only loopback requests.
+
+## Document playground checks
+
+On 21 December 2026 the Windows Python 3.12.11 offline run passed 711 tests
+with 95% statement coverage. One known Arabic name remained an expected
+failure. Ruff, mypy and Node syntax checks passed. These results cover the
+document playground changes after the initial Phase 4 merge.
+
+All three cached models loaded offline. English, Arabic and Roman Urdu
+samples yielded matching tags on the text and file endpoints. Regression
+tests cover category selection, overlapping date and number matches,
+tag numbering across files, credential blocking and model load failures.
+The [text](assets/playground-text.png) and [document](assets/playground-documents.png)
+screenshots show real local runs with synthetic inputs.
+
+Chrome ran all eight examples with individual language profiles and
+automatic detection for the mixed-language batch. Desktop and 375 px
+viewport checks covered the sample flow,
+file picker, drag and drop, previews, clearing, progress and downloads.
+The mixed batch contained one of each supported type and malformed JSON.
+The seven successful outputs had generated names. The ZIP passed its CRC
+check and the Word and Excel copies reopened with masked values. The failed
+file was absent. The browser used loopback requests only.
+
+Seven synthetic scans paired a short phrase with a Latin email address.
+Single-language recognition sometimes misread the email. Adding the English
+pack to each non-English run allowed all seven fixtures to mask it. Rendered
+Arabic, Urdu and Hindi outputs were inspected. This small check does not
+measure general OCR accuracy or detection recall. See [formatting limits](documents.md#formatting).
 
 ## Data flow
 
@@ -35,6 +86,9 @@ flowchart LR
     Verify --> Publish[Publish to a new path]
     Browser[Loopback browser] --> App[Playground rules]
     App --> Display[Masked text and counts]
+    Browser --> Reader
+    Verify --> Previews[Text previews and masked file in browser]
+    Previews --> Download[Single file or ZIP]
 ```
 
 See the [file and batch SDK](documents.md#python) for using custom policies,
@@ -65,7 +119,8 @@ Use the regular REST service for applications. Its response contract differs.
 
 ## Reproduce the checks
 
-Use Python 3.12, Node.js and local Tesseract with English data. Install
+Use Python 3.12, Node.js and local Tesseract. Install the seven
+[OCR packs and fonts](documents.md#pdf-and-opt-in-ocr) for full coverage. Install
 the following in a fresh environment. Provision the optional models before
 disconnecting. The two model commands need access to the model host on
 first use.
@@ -86,6 +141,7 @@ ruff check .
 ruff format --check .
 mypy
 node --check src/cloakix/playground/static/app.js
+node --check src/cloakix/playground/static/documents.js
 python scripts/check_release.py
 ```
 

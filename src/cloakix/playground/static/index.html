@@ -7,19 +7,55 @@
   <link rel="icon" href="/static/mark.svg">
   <link rel="stylesheet" href="/static/styles.css">
   <script src="/static/app.js" defer></script>
+  <script src="/static/documents.js" defer></script>
 </head>
 <body>
-<header><nav><strong><img alt="" src="/static/mark.svg">Cloakix</strong><span>Local rules</span></nav></header>
+<header><nav><strong><img alt="" src="/static/mark.svg">Cloakix</strong><span>Local processing</span></nav></header>
 <main>
+  <div class="heading">
   <h1>Masking playground</h1>
-  <p>Try synthetic examples from eight language packs. Text stays on this machine.</p>
-  <section class="controls" aria-label="Settings">
-    <label>Example <select id="samples"></select></label>
+  <div class="switch" role="group" aria-label="Workspace">
+    <button type="button" id="text-tab" aria-controls="text-panel" aria-pressed="false">Text</button>
+    <button type="button" id="docs-tab" aria-controls="docs-panel" aria-pressed="true">Documents</button>
+  </div>
+  </div>
+  <p>Find and mask sensitive information on this device.</p>
+  <fieldset id="detection" disabled>
+    <legend class="sr">Detection settings</legend>
+    <div class="options">
+    <label>Detection <select id="mode">
+      <option value="hybrid">AI + Rules</option>
+      <option value="rules">Rules Only</option>
+    </select></label>
+    <label>Language <select id="language">
+      <option value="auto">Auto · all languages</option>
+      <option value="ar-en">Arabic + English</option>
+      <option value="ar">Arabic</option><option value="en">English</option>
+      <option value="ur">Urdu</option><option value="ur-Latn">Roman Urdu</option>
+      <option value="hi">Hindi</option><option value="fr">French</option>
+      <option value="de">German</option><option value="es">Spanish</option>
+    </select></label>
     <label>Replace with <select id="operator">
       <option value="redact">Redaction</option>
       <option value="tag">Numbered tags</option>
       <option value="type">Identifier type</option>
     </select></label>
+    <div class="choose">Categories
+      <button type="button" id="choose" aria-expanded="false" aria-controls="categories">All categories</button>
+    </div>
+    </div>
+    <div id="categories" hidden>
+      <div class="bar"><strong>Mask selected categories</strong><button id="all">Select all</button></div>
+      <div id="choices"></div>
+      <small>Credentials always block processing. Formula and field redactions stay on.</small>
+    </div>
+    <div id="models" role="status"></div>
+    <small id="model-help" hidden></small>
+    <small id="category-warning" role="alert" hidden></small>
+  </fieldset>
+  <section id="text-panel" hidden>
+  <section class="controls" aria-label="Examples">
+    <label>Example <select id="samples"></select></label>
   </section>
   <section class="panes" aria-label="Masking workspace">
     <article><div><label for="input">Original text</label><button id="clear">Clear</button></div>
@@ -31,7 +67,51 @@
       <footer><small id="summary" role="status">Ready</small></footer>
     </article>
   </section>
+  <div id="text-counts" class="counts" hidden></div>
   <p class="note">Review the result before sharing. Names without context can be missed. Press Ctrl + Enter to run.</p>
+  </section>
+  <section id="docs-panel" aria-label="Document masking">
+    <input id="files" type="file" multiple hidden accept=".txt,.csv,.json,.jsonl,.docx,.xlsx,.pdf">
+    <div id="drop">
+      <svg width="54" height="54" viewBox="0 0 54 54" aria-hidden="true" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+        <rect x="7" y="10" width="29" height="36" rx="4" transform="rotate(-12 21 28)" fill="#dfdcfa" stroke="#958ade"/>
+        <path d="M23 6h14l10 10v26a4 4 0 0 1-4 4H23a4 4 0 0 1-4-4V10a4 4 0 0 1 4-4Z" fill="white" stroke="#5746be"/>
+        <path d="M37 6v10h10M33 37V22m-6 6 6-6 6 6" stroke="#5746be"/>
+      </svg>
+      <div><h2>Drop files here</h2><small>TXT, CSV, JSON, JSONL, Word, Excel or PDF</small></div>
+      <button id="browse">Browse files</button>
+    </div>
+    <div class="limits"><small id="limits">Up to 20 files · 16 MiB each · 48 MiB total</small>
+    <button id="demo">Try a sample batch</button></div>
+    <div class="controls settings">
+      <label>Scanned PDF language <select id="ocr"><option value="">OCR off</option></select></label>
+      <label><input type="checkbox" id="preserve" checked>Keep formatting where supported</label>
+    </div>
+    <small id="ocr-info"></small>
+    <p id="file-error" role="alert"></p>
+    <section class="queue" aria-label="File queue" hidden>
+      <div class="bar"><h2 id="batch-status" role="status"></h2>
+        <div class="actions">
+          <button id="clear-files">Clear files</button>
+          <button id="stop" hidden>Stop</button>
+          <button id="process" class="primary">Mask files</button>
+          <button id="zip" class="primary" hidden>Download ZIP</button>
+        </div>
+      </div>
+      <progress id="progress" max="1" value="0" aria-label="Batch progress"></progress>
+      <div id="rows"></div>
+    </section>
+    <section id="review" hidden aria-label="Document preview">
+      <div class="bar"><h2 id="selection"></h2><button id="download">Download masked file</button></div>
+      <div id="file-counts" class="counts" hidden></div>
+      <div class="panes">
+        <article><div>Original preview</div><pre id="before" dir="auto"></pre></article>
+        <article><div>Masked preview</div><pre id="after" dir="auto"></pre></article>
+      </div>
+      <small id="preview-info"></small>
+    </section>
+    <p class="note">Review each file before sharing. OCR can misread characters. CSV headers, JSON keys and numeric JSON values pass through. Office copies omit comments and replace formulas. PDFs require simple pages and omit source images.</p>
+  </section>
 </main>
 </body>
 </html>

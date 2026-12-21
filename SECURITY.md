@@ -33,6 +33,12 @@ as above. Replace real values with fictitious ones that have the same format.
   after provisioning models and local OCR. Check for abandoned temporary files.
 - Keep the playground on loopback. Use synthetic input. The browser, extensions
   and clipboard can retain text outside the application's control.
+  Document previews include original text. The playground processes files
+  in memory and sends results to the same browser. Clear the queue after
+  review and protect downloads separately. OCR can misread identifiers.
+  Check the detection mode and selected categories before scanning. Disabled
+  categories can remain readable. AI mode uses preinstalled model snapshots.
+  Use trusted language packs and fonts. The standalone REST API accepts no files.
 - Cloakix reduces the risk of exposing identifiers. It does **not** guarantee that every
   identifier is found. For high-risk releases, add human review.
 - Masked text that you can link back to a person (for example with the `hash` operator and

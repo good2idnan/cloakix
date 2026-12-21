@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hmac
 import secrets
+from collections.abc import Callable
 from dataclasses import dataclass
 from threading import Event
 from typing import Literal
@@ -59,12 +60,28 @@ class Run:
         self.key = secrets.token_bytes(32) if fields.link else None
         self.cancel = cancel
         self.result = FileResult()
+        self.preview: Callable[[str, str], None] | None = None
+        self.preserve_formatting = False
+        self.edits: list[tuple[int, int, str]] = []
 
     def check(self) -> None:
         if self.cancel is not None and self.cancel.is_set():
             raise DocumentError("cancelled")
 
     def apply(self, text: str, action: Action = "scan") -> str:
+        self.edits.clear()
+        result = self._replace(text, action)
+        if self.preview and text:
+            self.preview(text, result)
+        return result
+
+    def replacement(self, kind: str, value: str) -> str | None:
+        if self.key:
+            digest = hmac.digest(self.key, value.encode(), "sha256").hex()[:32]
+            return f"<PII_{digest}>"
+        return REDACTED
+
+    def _replace(self, text: str, action: Action) -> str:
         if action == "keep" or not text:
             return text
         self.check()
@@ -80,18 +97,21 @@ class Run:
             decisions = self.policy.decisions(text, "input")
         except Exception:
             raise DocumentError("scan_failed") from None
-        parts = []
+        parts: list[str] = []
         previous = 0
         for d in decisions:
             if d.action == "block":
                 raise DocumentError("policy_blocked")
-            parts.append(text[previous : d.start])
-            if d.action == "mask" and self.key:
-                raw = text[d.start : d.end].encode()
-                digest = hmac.digest(self.key, raw, "sha256").hex()[:32]
-                parts.append(f"<PII_{digest}>")
-            else:
-                parts.append(REDACTED)
+            replacement = (
+                self.replacement(d.primary, text[d.start : d.end])
+                if d.action == "mask"
+                else REDACTED
+            )
+            if replacement is None:
+                continue
+            parts.extend((text[previous : d.start], replacement))
+            if self.preserve_formatting:
+                self.edits.append((d.start, d.end, replacement))
             self.result.replacements += 1
             previous = d.end
         parts.append(text[previous:])

@@ -27,7 +27,7 @@ from cloakix.documents.batch import mask_directory
 if __version__ != sys.argv[1]:
     raise RuntimeError("unexpected installed version")
 package = files("cloakix")
-for name in ("index.html", "styles.css", "app.js", "mark.svg"):
+for name in ("index.html", "styles.css", "app.js", "documents.js", "mark.svg"):
     if not (package / "playground" / "static" / name).is_file():
         raise RuntimeError("missing playground asset")
 if "example.org" in Masker(ner=False).mask("Email nora@example.org").text:
