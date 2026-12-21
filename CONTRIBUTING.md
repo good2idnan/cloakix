@@ -13,14 +13,20 @@ source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"          # add ,ner to work on the NER models
 ```
 
-## Before you open a pull request
+## Before you push or open a pull request
+
+GitHub CI runs only when started by hand. Run the same checks locally:
 
 ```bash
-ruff check .
-ruff format .
-mypy
-pytest                 # fast rule-based tests
-pytest -m ner          # model tests (downloads ~870 MB the first time)
+python scripts/check.py         # lint, security lint, format, types and fast tests
+python scripts/check.py --ner   # also the model tests (downloads ~870 MB once)
+```
+
+Run `ruff format .` to fix formatting. To run the checks before every push,
+enable the hook once per clone:
+
+```bash
+git config core.hooksPath .githooks
 ```
 
 ## Documents and playground

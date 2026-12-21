@@ -6,6 +6,7 @@ Commands include ``cloakix mask``, ``cloakix file``, ``cloakix serve`` and ``clo
 from __future__ import annotations
 
 import argparse
+import ipaddress
 import json
 import os
 import sys
@@ -111,10 +112,19 @@ def _cmd_batch(args: argparse.Namespace) -> int:
 
         def factory() -> Policy:
             return Policy(
-                Masker(ner=False, languages=_document_languages(args), regions=_split(args.regions))
+                Masker(
+                    languages=_document_languages(args),
+                    regions=_split(args.regions),
+                    domains=_split(args.domains),
+                    ner=args.ner or args.multilingual_ner,
+                    multilingual_ner=args.multilingual_ner,
+                )
             )
 
-        factory()
+        # Load any models once before the workers start. Keeping this policy alive also
+        # keeps the shared model pipeline cached for every worker.
+        warm = factory()
+        warm.masker.load()
         result = mask_directory(
             args.source,
             args.destination,
@@ -125,6 +135,11 @@ def _cmd_batch(args: argparse.Namespace) -> int:
             ocr=args.ocr_language or args.ocr,
             preserve_formatting=args.preserve_formatting,
         )
+    except ImportError:
+        from cloakix.ner.transformers_ner import INSTALL_HINT
+
+        print(INSTALL_HINT, file=sys.stderr)
+        return 1
     except (ValueError, OSError) as exc:
         reason = str(exc) if isinstance(exc, DocumentError) else "invalid_configuration"
         print(f"Batch stopped ({reason})", file=sys.stderr)
@@ -148,7 +163,23 @@ def _cmd_playground(args: argparse.Namespace) -> int:
     return 0
 
 
+def _loopback(host: str) -> bool:
+    if host.lower() == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host.strip("[]")).is_loopback
+    except ValueError:
+        return False
+
+
 def _cmd_serve(args: argparse.Namespace) -> int:
+    if not os.environ.get("CLOAKIX_API_KEY") and not _loopback(args.host) and not args.allow_no_key:
+        print(
+            f"Refusing to serve on {args.host} without CLOAKIX_API_KEY. Set a key, or pass "
+            "--allow-no-key only if a trusted proxy authenticates every request.",
+            file=sys.stderr,
+        )
+        return 2
     try:
         import uvicorn
     except ImportError:
@@ -208,7 +239,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     from cloakix.documents import OCR_LANGUAGES
 
-    p = sub.add_parser("file", help="mask a text, data, Office or PDF file locally")
+    rules_note = (
+        "Rules only by default: names are found after titles such as Dr. or الدكتور. "
+        "Add --ner to also find other names."
+    )
+    p = sub.add_parser(
+        "file", help="mask a text, data, Office or PDF file locally", description=rules_note
+    )
     p.add_argument("--ocr-language", choices=OCR_LANGUAGES, help="enable OCR with this pack")
     p.add_argument("--preserve-formatting", action="store_true")
     p.add_argument(
@@ -227,7 +264,11 @@ def build_parser() -> argparse.ArgumentParser:
     models.add_argument("--multilingual-ner", action="store_true", help="use shared NER")
     p.set_defaults(func=_cmd_file)
 
-    p = sub.add_parser("batch", help="mask a directory of files locally using bounded workers")
+    p = sub.add_parser(
+        "batch",
+        help="mask a directory of files locally using bounded workers",
+        description=rules_note,
+    )
     p.add_argument("--ocr-language", choices=OCR_LANGUAGES, help="enable OCR with this pack")
     p.add_argument("--preserve-formatting", action="store_true")
     p.add_argument("source")
@@ -236,20 +277,33 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--retries", type=int, default=1)
     p.add_argument("--languages", default="ar,en")
     p.add_argument("--regions", default="gcc,eg")
+    p.add_argument("--domains", default="healthcare")
     p.add_argument("--scan", action="append", default=[])
     p.add_argument("--redact", action="append", default=[])
     p.add_argument("--link", action="store_true")
     p.add_argument("--ocr", action="store_true")
+    models = p.add_mutually_exclusive_group()
+    models.add_argument("--ner", action="store_true", help="enable configured NER models")
+    models.add_argument("--multilingual-ner", action="store_true", help="use shared NER")
     p.set_defaults(func=_cmd_batch)
 
     p = sub.add_parser("playground", help="run the local masking playground on loopback")
     p.add_argument("--port", type=int, default=8077)
     p.set_defaults(func=_cmd_playground)
 
-    p = sub.add_parser("serve", help="run the REST API")
+    p = sub.add_parser(
+        "serve",
+        help="run the REST API",
+        description="Hosts other than localhost require CLOAKIX_API_KEY.",
+    )
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
     p.add_argument("--workers", type=int, default=1)
+    p.add_argument(
+        "--allow-no-key",
+        action="store_true",
+        help="serve a non-local host without CLOAKIX_API_KEY (trusted proxy only)",
+    )
     p.set_defaults(func=_cmd_serve)
 
     p = sub.add_parser("download-models", help="download NER models for offline use")

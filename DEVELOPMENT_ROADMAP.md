@@ -47,7 +47,9 @@ passed **711 tests with 95% coverage**. One known rare Arabic name remains an ex
 passed. An account billing lock stopped the
 [PR rerun](https://github.com/good2idnan/cloakix/actions/runs/49996554447/attempts/2)
 and the [merge run](https://github.com/good2idnan/cloakix/actions/runs/50732430422)
-before any steps ran. Once GitHub restores access, rerun
+before any steps ran. CI now runs only when started by hand, so pushes do
+not show failed runs. `python scripts/check.py` runs the same checks locally.
+Once GitHub restores access, run
 [CI on main](https://github.com/good2idnan/cloakix/actions/workflows/ci.yml?query=branch%3Amain).
 The [release checklist](#release-checks-and-phase-1-approval) tracks clean-install
 verification, hosted CI and review of API privacy behavior. Independent language
@@ -362,6 +364,8 @@ completed item to a reviewed change and its test or evaluation evidence.
   - [x] Add the [offline API and model check](.github/workflows/release-checks.yml) for the two pinned checkpoints.
   - [x] Push Phase 4 and trigger the [PR workflow](https://github.com/good2idnan/cloakix/actions/runs/49989660666). The [job annotation](https://github.com/good2idnan/cloakix/actions/runs/49989660666/job/154089961203) reports an account billing lock. No job executed a step.
   - [x] Pin Node 24 versions of checkout and setup-python, disable persisted Git credentials and validate both workflow files with actionlint.
+  - [x] Make CI manual-only while Actions is locked. Run the same checks locally with
+    `scripts/check.py`, optionally from the `.githooks/pre-push` hook.
   - [ ] Restore GitHub Actions access and verify all 12 hosted jobs on the latest commit. Keep local test evidence separate from hosted acceptance.
 - [ ] **R3** Correct privacy claims and examples, clarify optional model downloads, eliminate echoed input from validation details and validate service configuration. **M** · Requires API compatibility tests and review of error contracts.
 - [x] **R4** Maintainer approved Phase 1, including the proposed language sequence and benchmark criteria, on 14 December 2026.

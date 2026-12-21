@@ -12,8 +12,11 @@ docker run --read-only --tmpfs /tmp:rw,nosuid,nodev,size=128m \
   -p 127.0.0.1:8000:8000 -e CLOAKIX_API_KEY cloakix
 ```
 
-Set `CLOAKIX_API_KEY` in the calling environment before starting the service.
-For a local checkout run `pip install -e ".[ner,api]"`, then
+Set `CLOAKIX_API_KEY` in the calling environment first, for example to the output of
+`python -c "import secrets; print(secrets.token_urlsafe(32))"`. The server refuses to
+listen on an address other than localhost without a key. Pass `--allow-no-key` only
+when a trusted proxy authenticates every request.
+Without Docker run `pip install "cloakix[ner,api]"`, then
 `cloakix serve --host 127.0.0.1 --port 8000`.
 Interactive docs are served at `http://localhost:8000/docs`.
 
@@ -76,14 +79,18 @@ or logged, and validation errors (HTTP 422) report only the field and the reason
 | `CLOAKIX_NER` | `auto` | `auto`, `true` or `false` |
 | `CLOAKIX_MULTILINGUAL_NER` | `false` | Set to `true` for the experimental shared model with compatible languages and NER enabled. |
 | `CLOAKIX_OPERATOR` | `tag` | Default operator |
-| `CLOAKIX_API_KEY` | *(none)* | If set, required in the `X-API-Key` header |
+| `CLOAKIX_API_KEY` | *(none)* | If set, required in the `X-API-Key` header. Required to listen beyond localhost. |
 | `CLOAKIX_MAX_TEXT_LENGTH` | `20000` | Maximum characters per text |
 | `CLOAKIX_MAX_BATCH_SIZE` | `100` | Maximum texts per batch |
 | `CLOAKIX_MAX_KNOWN_VALUES` | `200` | Maximum `known` values per request |
 | `CLOAKIX_MAX_BATCH_CHARS` | `100000` | Maximum total characters per batch request |
 
+The key is checked before the request body is read. `/health`, `/v1/entities` and the
+interactive docs stay public. Bodies are limited to 12 bytes per allowed character plus
+64 KB, about 1.3 MB with the defaults. Larger bodies get HTTP 413.
+
 Run the API inside your own network. Put a TLS-terminating proxy in front of it if it is
-reachable from other machines, with request-size and rate limits.
+reachable from other machines, with rate limits.
 
 **Capacity:** with the NER models, one worker processes roughly 4,000 characters per second
 on a CPU (a typical comment takes about 40 ms). Requests share the models, so for parallel

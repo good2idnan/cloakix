@@ -4,9 +4,22 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## [0.3.0] - 2026-12-21
 
 ### Security
+- API: check the key before reading the request body, limit the body size
+  (HTTP 413) and refuse to listen beyond localhost without `CLOAKIX_API_KEY`
+  unless `--allow-no-key` is passed.
+- Office: refuse ZIP compression methods without output limits and read each
+  part only up to its declared size. Limit cell text expanded from shared
+  strings and scan each repeated string once.
+- Excel: read rows beyond an under-reported sheet dimension and refuse rows
+  stored out of order instead of skipping cells.
+- Word: skip table rows deleted with tracked changes, keep runs explicitly
+  marked visible and read nested header and footer paragraphs once.
+- PDF: limit decompressed page content per file. Never run `tesseract` from
+  the current folder. `CLOAKIX_TESSERACT` selects the program by absolute path.
+- Keep parser warnings that can quote document content out of the console.
 - Require Python 3.11+ for the model and framework extras to avoid the
   affected Python 3.10 versions of filelock and orjson. Core rules remain
   available on 3.10. Use a fresh environment when upgrading.
@@ -19,12 +32,18 @@ uses [Semantic Versioning](https://semver.org/).
 - Optional [Excel, Word and PDF copies](docs/documents.md) with local OCR for
   seven languages and preservation of supported formatting. Unsupported
   structures can cause a file to be rejected.
-- `cloakix batch` for bounded directory processing with aggregate reporting.
+- `cloakix batch` for bounded directory processing with aggregate reporting
+  and optional `--ner`, `--multilingual-ner` and `--domains`.
 - A [loopback playground](docs/phase-4-validation.md#local-playground) with
   local AI and rules, model status, eight synthetic language examples,
   20 selectable categories, per-category counts, document drag and drop,
   side-by-side text previews, batch progress and individual or ZIP downloads.
 - Offline release rehearsal, package inventory and document CI checks.
+
+### Changed
+- GitHub CI runs only when started by hand. `scripts/check.py` runs the same
+  checks locally, and `.githooks/pre-push` can run them before every push.
+- The README installs from PyPI and shows the API key in the Docker example.
 
 ## [0.2.0] - 2026-12-16
 

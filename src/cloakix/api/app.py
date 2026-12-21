@@ -17,11 +17,13 @@ Variable                        Meaning                                     Defa
 ``CLOAKIX_MAX_BATCH_CHARS``     maximum total characters per batch          ``100000``
 ==============================  ==========================================  ================
 
-Request texts are never logged.
+Request texts are never logged. The API key is checked before a request body is read, and
+bodies larger than any valid request under the limits above are refused with 413.
 """
 
 # No ``from __future__ import annotations`` here: FastAPI must resolve the request models
 # defined inside ``create_app`` at runtime.
+import logging
 import os
 import secrets
 from collections.abc import AsyncIterator
@@ -33,6 +35,7 @@ try:
     from fastapi.exceptions import RequestValidationError
     from fastapi.responses import JSONResponse
     from pydantic import BaseModel, Field, field_validator
+    from starlette.types import ASGIApp, Message, Receive, Scope, Send
 except ImportError as exc:  # pragma: no cover - depends on environment
     raise ImportError('The API needs extra packages: pip install "cloakix[api]"') from exc
 
@@ -40,6 +43,61 @@ from cloakix import __version__
 from cloakix.masker import Masker
 
 Operator = Literal["tag", "type", "redact", "mask"]
+
+# Routes that never need the API key. They expose no request data.
+_PUBLIC = frozenset(
+    {"/health", "/v1/entities", "/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"}
+)
+
+
+async def _reject(scope: Scope, receive: Receive, send: Send, status: int, detail: str) -> None:
+    await JSONResponse({"detail": detail}, status_code=status)(scope, receive, send)
+
+
+class _Guard:
+    """Check the API key before any body is read, then cap the body size."""
+
+    def __init__(self, app: ASGIApp, *, key: bytes | None, limit: int) -> None:
+        self.app = app
+        self.key = key
+        self.limit = limit
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        headers = scope["headers"]
+        if self.key and scope["path"] not in _PUBLIC:
+            # Compare raw bytes: header values need not be ASCII.
+            sent = [value for name, value in headers if name == b"x-api-key"]
+            if len(sent) != 1 or not secrets.compare_digest(sent[0], self.key):
+                await _reject(scope, receive, send, 401, "Invalid or missing X-API-Key")
+                return
+        lengths = [value for name, value in headers if name == b"content-length"]
+        if any(not value.isdigit() or int(value) > self.limit for value in lengths):
+            await _reject(scope, receive, send, 413, "Request body too large")
+            return
+        body = bytearray()
+        while True:
+            message = await receive()
+            if message["type"] != "http.request":
+                return  # The client disconnected.
+            body += message.get("body", b"")
+            if len(body) > self.limit:
+                await _reject(scope, receive, send, 413, "Request body too large")
+                return
+            if not message.get("more_body", False):
+                break
+        replayed = False
+
+        async def replay() -> Message:
+            nonlocal replayed
+            if replayed:
+                return await receive()
+            replayed = True
+            return {"type": "http.request", "body": bytes(body), "more_body": False}
+
+        await self.app(scope, replay, send)
 
 
 def _env_list(name: str, default: str) -> list[str]:
@@ -94,6 +152,9 @@ def create_app(masker: Masker | None = None) -> FastAPI:
     max_known = int(os.environ.get("CLOAKIX_MAX_KNOWN_VALUES", "200"))
     max_batch_chars = int(os.environ.get("CLOAKIX_MAX_BATCH_CHARS", "100000"))
     api_key = os.environ.get("CLOAKIX_API_KEY")
+    # JSON can spend up to 12 bytes on one character (an escaped surrogate pair). Allow the
+    # largest valid request under the configured limits plus room for the JSON structure.
+    max_body = 12 * max(max_batch_chars, max_len + max_known * 200) + 65536
 
     KnownValue = Annotated[str, Field(min_length=1, max_length=200)]
 
@@ -146,6 +207,10 @@ def create_app(masker: Masker | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        if not api_key:
+            logging.getLogger("cloakix.api").warning(
+                "CLOAKIX_API_KEY is not set. Expose this API only on localhost."
+            )
         # Load models once at startup, not on every request.
         app.state.masker = (masker or masker_from_env()).load()
         yield
@@ -156,6 +221,7 @@ def create_app(masker: Masker | None = None) -> FastAPI:
         description="Mask personal identifiers in multilingual text.",
         lifespan=lifespan,
     )
+    app.add_middleware(_Guard, key=api_key.encode("utf-8") if api_key else None, limit=max_body)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(_: Request, exc: RequestValidationError) -> JSONResponse:
@@ -168,9 +234,12 @@ def create_app(masker: Masker | None = None) -> FastAPI:
         return JSONResponse(status_code=422, content={"detail": detail})
 
     def check_key(x_api_key: Annotated[str | None, Header()] = None) -> None:
-        # Compare bytes: compare_digest raises on non-ASCII str, which would surface as a 500.
+        # _Guard already enforced the key; this repeats the check and documents the header.
+        # Starlette decodes header values as Latin-1, so encoding them back restores the raw
+        # bytes. compare_digest raises on non-ASCII str, which would surface as a 500.
         if api_key and not (
-            x_api_key and secrets.compare_digest(x_api_key.encode("utf-8"), api_key.encode("utf-8"))
+            x_api_key
+            and secrets.compare_digest(x_api_key.encode("latin-1"), api_key.encode("utf-8"))
         ):
             raise HTTPException(status_code=401, detail="Invalid or missing X-API-Key")
 

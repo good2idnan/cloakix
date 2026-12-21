@@ -184,3 +184,59 @@ def test_language_scan_with_latin_email(tmp_path, lang, word):
     assert not masked.images
     assert "nora" not in masked.extract_text()
     assert "REDACTED" in masked.extract_text()
+
+
+def test_tesseract_is_never_run_from_the_current_folder(tmp_path, monkeypatch):
+    import os
+    import sys
+
+    from cloakix.documents import pdf as reader
+
+    planted = tmp_path / ("tesseract.exe" if sys.platform == "win32" else "tesseract")
+    planted.write_bytes(b"")
+    planted.chmod(0o755)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.delenv("CLOAKIX_TESSERACT", raising=False)
+    monkeypatch.delenv("NoDefaultCurrentDirectoryInExePath", raising=False)
+    monkeypatch.setenv("PATH", os.pathsep.join([".", "", "relative"]))
+    try:
+        command = reader._tesseract()
+    except DocumentError as exc:
+        assert str(exc) == "tesseract_required"
+    else:
+        assert Path(command[0]).is_absolute()
+        assert Path(command[0]).resolve() != planted.resolve()
+
+
+def test_tesseract_path_setting_must_be_absolute(tmp_path, monkeypatch):
+    import sys
+
+    from cloakix.documents import pdf as reader
+
+    exe = tmp_path / ("tesseract.exe" if sys.platform == "win32" else "tesseract")
+    exe.write_bytes(b"")
+    exe.chmod(0o755)
+    monkeypatch.setenv("CLOAKIX_TESSERACT", str(exe))
+    assert reader._tesseract()[0] == str(exe)
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("CLOAKIX_TESSERACT", exe.name)
+    with pytest.raises(DocumentError, match="tesseract_required"):
+        reader._tesseract()
+
+
+def test_pdf_parser_messages_stay_out_of_logs():
+    import logging
+
+    import cloakix.documents.pdf  # noqa: F401
+
+    assert logging.getLogger("pypdf.generic").getEffectiveLevel() == logging.CRITICAL
+
+
+def test_pdf_limits_total_page_content(tmp_path, monkeypatch):
+    from cloakix.documents import pdf as reader
+
+    src, dst = sample(tmp_path)
+    monkeypatch.setattr(reader, "_CONTENT_LIMIT", 64)
+    with pytest.raises(DocumentError, match="document_limit"):
+        mask_file(src, dst)
+    assert not dst.exists()

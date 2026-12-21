@@ -63,6 +63,8 @@ class Run:
         self.preview: Callable[[str, str], None] | None = None
         self.preserve_formatting = False
         self.edits: list[tuple[int, int, str]] = []
+        # Formats that repeat values (Excel shared strings) set this to scan each value once.
+        self.memo: dict[str, tuple[str, int, tuple[tuple[int, int, str], ...]]] | None = None
 
     def check(self) -> None:
         if self.cancel is not None and self.cancel.is_set():
@@ -70,7 +72,19 @@ class Run:
 
     def apply(self, text: str, action: Action = "scan") -> str:
         self.edits.clear()
-        result = self._replace(text, action)
+        memo = self.memo if action == "scan" and text else None
+        cached = memo.get(text) if memo is not None else None
+        if cached is not None:
+            self.check()
+            result, replacements, edits = cached
+            self.result.scanned_fields += 1
+            self.result.replacements += replacements
+            self.edits.extend(edits)
+        else:
+            before = self.result.replacements
+            result = self._replace(text, action)
+            if memo is not None:
+                memo[text] = (result, self.result.replacements - before, tuple(self.edits))
         if self.preview and text:
             self.preview(text, result)
         return result

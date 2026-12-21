@@ -2,26 +2,27 @@
 
 <h1>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/cloakix-dark.png">
-    <img src="docs/assets/cloakix-light.png" width="246" alt="Cloakix">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/good2idnan/cloakix/main/docs/assets/cloakix-dark.png">
+    <img src="https://raw.githubusercontent.com/good2idnan/cloakix/main/docs/assets/cloakix-light.png" width="246" alt="Cloakix">
   </picture>
 </h1>
 
 **Mask personal data locally before sending text to an LLM, database or log.**
 
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
-[![Python](https://img.shields.io/badge/python-3.10%2B-3776AB.svg?logo=python&logoColor=white)](pyproject.toml)
-[![Docker](https://img.shields.io/badge/docker-ready-2496ED.svg?logo=docker&logoColor=white)](docs/api.md)
-[![Languages](https://img.shields.io/badge/languages-2%20default%20%2B%206%20experimental-413983.svg)](docs/multilingual.md)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](https://github.com/good2idnan/cloakix/blob/main/LICENSE)
+[![Python](https://img.shields.io/badge/python-3.10%2B-3776AB.svg?logo=python&logoColor=white)](https://github.com/good2idnan/cloakix/blob/main/pyproject.toml)
+[![Status](https://img.shields.io/badge/status-alpha-orange.svg)](#limitations)
+[![Docker](https://img.shields.io/badge/docker-ready-2496ED.svg?logo=docker&logoColor=white)](https://github.com/good2idnan/cloakix/blob/main/docs/api.md)
+[![Languages](https://img.shields.io/badge/languages-2%20default%20%2B%206%20experimental-413983.svg)](https://github.com/good2idnan/cloakix/blob/main/docs/multilingual.md)
 
 <picture>
-  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/demo-still.png">
-  <img src="docs/assets/demo.gif" alt="Cloakix masks names, phone numbers, IDs, medical record numbers and emails in Arabic, English and six more languages, redacts CSV columns with the cloakix file command, masks LLM prompts and restores the reply once, and runs as a REST API in Docker." width="896">
+  <source media="(prefers-reduced-motion: reduce)" srcset="https://raw.githubusercontent.com/good2idnan/cloakix/main/docs/assets/demo-still.png">
+  <img src="https://raw.githubusercontent.com/good2idnan/cloakix/main/docs/assets/demo.gif" alt="Cloakix masks names, phone numbers, IDs, medical record numbers and emails in Arabic, English and six more languages, redacts CSV columns with the cloakix file command, masks LLM prompts and restores the reply once, and runs as a REST API in Docker." width="896">
 </picture>
 
 [Full HD demo (MP4, 24 seconds)](https://raw.githubusercontent.com/good2idnan/cloakix/main/docs/assets/demo.mp4)
 
-[Quick start](#quick-start) · [What it detects](#what-it-detects) · [Under the hood](#under-the-hood) · [REST API](docs/api.md) · [Docs](docs/usage.md) · [Four-phase plan](DEVELOPMENT_ROADMAP.md#four-phase-plan)
+[Quick start](#quick-start) · [What it detects](#what-it-detects) · [REST API](https://github.com/good2idnan/cloakix/blob/main/docs/api.md) · [Docs](#documentation) · [Changelog](https://github.com/good2idnan/cloakix/blob/main/CHANGELOG.md)
 
 </div>
 
@@ -32,40 +33,33 @@ medical record numbers and more) and replaces them with safe tags such as `<PERS
 It is built for **Arabic, English and mixed text**, with validated formats for the **Gulf (GCC)
 and Egypt**.
 
-The [multilingual pilot](docs/multilingual.md) adds Urdu, Roman Urdu, Hindi, French,
-German and Spanish rules. One optional model serves all six. The independent
-[Pakistan pack](docs/urdu-pakistan.md) covers identity numbers, phones and cities.
-Use [custom packs](docs/custom-packs.md) to add application-specific recognizers.
+Experimental: [six more languages](https://github.com/good2idnan/cloakix/blob/main/docs/multilingual.md)
+(Urdu, Roman Urdu, Hindi, French, German, Spanish), a
+[Pakistan pack](https://github.com/good2idnan/cloakix/blob/main/docs/urdu-pakistan.md),
+[Excel, Word and PDF copies](https://github.com/good2idnan/cloakix/blob/main/docs/documents.md) and an
+[LLM privacy gateway](https://github.com/good2idnan/cloakix/blob/main/docs/gateway.md).
+Add your own identifiers with [custom packs](https://github.com/good2idnan/cloakix/blob/main/docs/custom-packs.md).
 
 ## Why Cloakix
 
-- **Arabic-first.** Handles Arabic-Indic digits (`٠٥٥…`), hidden Unicode characters, diacritics,
-  attached prefixes (`للدكتور`, `ورقم`) and Arabic/English mixed in one sentence.
-- **Validated regional formats.** National IDs, phones and IBANs are checked with check digits
-  or structure rules, not just matched with a pattern.
+- **Arabic-first.** Arabic-Indic digits (`٠٥٥…`), hidden Unicode characters, diacritics,
+  attached prefixes (`للدكتور`, `ورقم`) and Arabic and English in one sentence.
+- **Validated formats.** National IDs, phones and IBANs are checked with check digits or
+  structure rules, not just matched with a pattern.
 - **Context-aware.** Numbers with no fixed format, such as file, order or account numbers, are
-  found from nearby words like `MRN`, `رقم الملف`, `order` or `حساب`.
-- **Local processing.** Rules run offline. Optional models may download on first use.
-  Review outputs for missed values before sharing them. The partial masking operator keeps
-  some characters visible.
-- **Use it from any stack.** A Python library, a CLI for text and files, a REST API, a Docker
-  image and an experimental LLM privacy gateway.
-- **Review documents locally.** Mask one file or a folder. Optional readers create
-  simplified copies of Excel, Word and PDF documents.
+  found from nearby words like `MRN`, `رقم الملف` or `حساب`.
+- **Runs locally.** The rules have no dependencies and work offline. Optional AI models run on
+  your machine.
+- **Fits any stack.** Python library, CLI for text and files, REST API, Docker image and a
+  local playground.
 
 ## Quick start
 
-Use **Python 3.11 or newer** for the models, framework adapters or PDF reader.
-Python 3.10 can still run the core rules. On that interpreter, installing
-these extras skips their dependencies. Use `Masker(ner=True)` when models
-are required so a missing model runtime stops processing.
-
 ```bash
-git clone https://github.com/good2idnan/cloakix.git && cd cloakix
-pip install -e ".[ner,api]"
+pip install "cloakix[ner]"   # rules + local AI models for names (Python 3.11+)
 ```
 
-**Python**
+`pip install cloakix` installs the rules alone, with no dependencies (Python 3.10+).
 
 ```python
 from cloakix import Masker
@@ -80,67 +74,51 @@ masker.mask("میرا نام علی خان ہے۔ موبائل 0300 1234567").te
 # 'میرا نام <PERSON_1> ہے۔ موبائل <PHONE_1>'
 ```
 
-**Try the local playground**
+The models download on first use. `Masker(ner=True)` stops with an error if they cannot load,
+instead of continuing with rules only.
 
-From a checkout on Python 3.11+, install the extras and cache the three
-pinned models once. The playground runs on your machine.
+**Files and folders** (experimental)
 
-```shell
-python -m pip install -e ".[api,office,pdf,ner]"
+```bash
+cloakix file visits.csv masked.csv --redact account --scan notes
+cloakix file notes.docx masked.docx --ner
+cloakix batch incoming protected --ner
+```
+
+The CSV command replaces every account value, scans the notes and keeps other columns unchanged.
+File commands use rules by default, which find names only after titles such as `Dr.` or
+`الدكتور`. Add `--ner` to find other names. Install `cloakix[office,pdf]` for XLSX, DOCX and
+simple text-only PDFs, and [Tesseract](https://github.com/good2idnan/cloakix/blob/main/docs/documents.md#pdf-and-opt-in-ocr)
+for scans. Batch jobs keep original filenames. Review every output before sharing it.
+
+**Local playground**
+
+```bash
+pip install "cloakix[api,office,pdf,ner]"
 cloakix download-models --languages ar,en,ur,hi,fr,de,es --multilingual-ner
 cloakix playground
 ```
 
-Open [127.0.0.1:8077](http://127.0.0.1:8077). **AI + Rules** combines local
-named entity recognition with rules for identifiers such as phones, emails,
-medical records and national IDs. The browser defaults to this mode when all
-three models are cached. For **Rules Only**, omit `ner` and skip the download.
-If an AI model fails to load, the playground stops and lets you choose a mode.
+Open [127.0.0.1:8077](http://127.0.0.1:8077) to mask text or drop in documents and compare each
+original with its masked copy. Everything stays on your machine. See the
+[walkthrough](https://github.com/good2idnan/cloakix/blob/main/docs/phase-4-validation.md#local-playground).
 
-In **Text**, try Arabic, English, Urdu, Roman Urdu, Hindi, French, German or
-Spanish. Use **Auto** for mixed text or select a language. Choose redaction,
-numbered tags or identifier types, then press **Mask text**. Both tabs show
-counts by category. All [20 categories](src/cloakix/entities.py) start selected.
-Unchecked categories can remain visible in the output.
+<img src="https://raw.githubusercontent.com/good2idnan/cloakix/main/docs/assets/playground-text.png" width="49%" alt="Text playground masking English and Arabic names, a location, a date, an email and a phone number"> <img src="https://raw.githubusercontent.com/good2idnan/cloakix/main/docs/assets/playground-documents.png" width="49%" alt="Document playground showing two completed files, category counts, previews and downloads">
 
-![Text playground masking English and Arabic names, a location, a date, an email and a phone number](docs/assets/playground-text.png)
-
-In **Documents**, drop files or choose **Try a sample batch**, then **Mask files**.
-Select each row to review the original and masked text. Download a single copy
-or a ZIP of successful files. Review the complete outputs before sharing.
-See the [walkthrough](docs/phase-4-validation.md#local-playground) and
-[OCR setup and format limits](docs/documents.md#playground).
-
-![Document playground showing two completed files, category counts, previews and downloads](docs/assets/playground-documents.png)
-
-**Local files and folders**
+**REST API in Docker**
 
 ```bash
-cloakix file notes.txt masked.txt
-cloakix file visits.csv masked.csv --redact account --scan notes
-cloakix batch incoming protected --workers 2
-```
-
-The CSV command removes the full account value, scans notes and leaves other
-columns unchanged. Batch jobs keep original filenames. Choose a private output
-folder outside the input directory.
-
-On Python 3.11+, run `pip install -e ".[office,pdf]"` to add XLSX, DOCX and
-simple Latin-text PDF support. For example, run `cloakix file notes.docx copy.docx`.
-Use `--preserve-formatting` to keep supported formatting. The playground enables
-this by default. Excel formulas are redacted. For scanned PDFs, install
-[Tesseract and language packs](docs/documents.md#pdf-and-opt-in-ocr), then
-choose the language or pass e.g. `--ocr-language ara`. Review each output
-before sharing. OCR can miss identifiers.
-
-**REST API (Docker)**
-
-```bash
-docker build -t cloakix . && docker run -d -p 127.0.0.1:8000:8000 cloakix
-curl -X POST localhost:8000/v1/mask -H "Content-Type: application/json" \
+git clone https://github.com/good2idnan/cloakix.git && cd cloakix
+docker build -t cloakix .
+export CLOAKIX_API_KEY=$(python -c "import secrets; print(secrets.token_urlsafe(32))")
+docker run -d -p 127.0.0.1:8000:8000 -e CLOAKIX_API_KEY cloakix
+curl localhost:8000/v1/mask -H "X-API-Key: $CLOAKIX_API_KEY" -H "Content-Type: application/json" \
      -d '{"text": "Call me on +971 50 123 4567"}'
 # {"masked_text": "Call me on <PHONE_1>", "entities": [...]}
 ```
+
+The server refuses to listen beyond localhost without `CLOAKIX_API_KEY`. See the
+[API guide](https://github.com/good2idnan/cloakix/blob/main/docs/api.md).
 
 ## Examples
 
@@ -169,7 +147,7 @@ curl -X POST localhost:8000/v1/mask -H "Content-Type: application/json" \
 </table>
 
 Replace with tags (`<PERSON_1>`), types (`<PERSON>`), `[REDACTED]`, partial masks (`******4567`)
-or stable keyed hashes. See the [usage guide](docs/usage.md).
+or stable keyed hashes. See the [usage guide](https://github.com/good2idnan/cloakix/blob/main/docs/usage.md).
 
 ## What it detects
 
@@ -182,16 +160,13 @@ or stable keyed hashes. See the [usage guide](docs/usage.md).
 | **Healthcare** | Medical record numbers · insurance numbers |
 | **Other** | Dates (Gregorian and Hijri) · addresses and P.O. boxes · cities · any other long number |
 
-Full list with validation rules: [docs/entities.md](docs/entities.md).
+Full list with validation rules: [docs/entities.md](https://github.com/good2idnan/cloakix/blob/main/docs/entities.md).
 
 ## Under the hood
 
-Cloakix combines **rules** and **AI models**:
-
-- **Rules** find everything with a format: phones, national IDs, cards, IBANs, emails, dates,
-  cities, and numbers labelled by nearby words such as `رقم الملف`. IDs are verified with
-  check digits.
-- **AI models** find names and places, which no pattern can describe.
+**Rules** find everything with a format (phones, IDs, cards, IBANs, emails, dates, cities and
+numbers labelled by nearby words) and verify check digits. **AI models** find names and places,
+which no pattern can describe.
 
 | Part | Technology | Install |
 |---|---|---|
@@ -204,8 +179,9 @@ Cloakix combines **rules** and **AI models**:
 | Excel and Word | openpyxl · python-docx · defusedxml | `[office]` |
 | PDF | pypdf · PDFium · ReportLab · Pillow · fpdf2 · HarfBuzz | `[pdf]`, Python 3.11+ |
 
-Without the models, Cloakix still runs on rules alone. Names are then found only after titles
-such as `الدكتور` or `Dr.`, after relatives and staff (`ابني`, `موظف`) and in sign-offs. [How it works →](docs/how-it-works.md)
+Without the models, Cloakix runs on rules alone. Names are then found only after titles such as
+`الدكتور` or `Dr.`, after relatives and staff (`ابني`, `موظف`) and in sign-offs.
+[How it works →](https://github.com/good2idnan/cloakix/blob/main/docs/how-it-works.md)
 
 ## Performance
 
@@ -219,40 +195,49 @@ mixed comments:
 | Latency per request | ~45 ms typical, under 100 ms for 95% of requests |
 | Memory | ~700 MB per container |
 
-The six opt-in languages are measured separately in the [multilingual benchmarks](benchmarks/README.md).
+The six opt-in languages are measured separately in the
+[multilingual benchmarks](https://github.com/good2idnan/cloakix/blob/main/benchmarks/README.md).
 Results on synthetic data are a starting point. Always evaluate on a sample of your own data.
 
 ## Documentation
 
 | | |
 |---|---|
-| [Usage](docs/usage.md) | Options, operators, known values, CLI, offline models |
-| [More languages](docs/multilingual.md) | Six opt-in language packs and the optional shared model |
-| [Urdu and Pakistan](docs/urdu-pakistan.md) | Urdu cues, CNIC, Pakistani phones and cities |
-| [Custom packs](docs/custom-packs.md) | Add your own identifiers without changing Cloakix |
-| [REST API](docs/api.md) | Endpoints, Docker, configuration |
-| [Experimental privacy gateway](docs/gateway.md) | Try local chat with masked messages and optional one-time restoration |
-| [Local files and batches](docs/documents.md) | TXT, CSV, JSON, JSON Lines, XLSX, DOCX, PDF and optional multilingual OCR |
-| [Phase 4 checks](docs/phase-4-validation.md) | Playground, architecture, package checks and [dependency review](docs/phase-4-security-review.md) |
-| [Supported identifiers](docs/entities.md) | Every type and its validation rule |
-| [How it works](docs/how-it-works.md) | Normalization, scoring, merging |
-| [Extending](docs/extending.md) | Add a country, language or industry in one file |
-| [Benchmarks](benchmarks/README.md) | Datasets, results and how to reproduce them |
+| [Usage](https://github.com/good2idnan/cloakix/blob/main/docs/usage.md) | Options, operators, known values, CLI, offline models |
+| [More languages](https://github.com/good2idnan/cloakix/blob/main/docs/multilingual.md) | Six opt-in language packs and the optional shared model |
+| [Urdu and Pakistan](https://github.com/good2idnan/cloakix/blob/main/docs/urdu-pakistan.md) | Urdu cues, CNIC, Pakistani phones and cities |
+| [Custom packs](https://github.com/good2idnan/cloakix/blob/main/docs/custom-packs.md) | Add your own identifiers without changing Cloakix |
+| [REST API](https://github.com/good2idnan/cloakix/blob/main/docs/api.md) | Endpoints, Docker, API key, limits |
+| [Privacy gateway](https://github.com/good2idnan/cloakix/blob/main/docs/gateway.md) | Experimental local chat with masked messages and one-time restoration |
+| [Local files and batches](https://github.com/good2idnan/cloakix/blob/main/docs/documents.md) | TXT, CSV, JSON, JSON Lines, XLSX, DOCX, PDF and optional OCR |
+| [Supported identifiers](https://github.com/good2idnan/cloakix/blob/main/docs/entities.md) | Every type and its validation rule |
+| [How it works](https://github.com/good2idnan/cloakix/blob/main/docs/how-it-works.md) | Normalization, scoring, merging |
+| [Extending](https://github.com/good2idnan/cloakix/blob/main/docs/extending.md) | Add a country, language or industry in one file |
+| [Benchmarks](https://github.com/good2idnan/cloakix/blob/main/benchmarks/README.md) | Datasets, results and how to reproduce them |
+| [Validation](https://github.com/good2idnan/cloakix/blob/main/docs/phase-4-validation.md) | Playground walkthrough, package checks and [dependency review](https://github.com/good2idnan/cloakix/blob/main/docs/phase-4-security-review.md) |
+| [Roadmap](https://github.com/good2idnan/cloakix/blob/main/DEVELOPMENT_ROADMAP.md) | Four-phase plan and status |
 
 ## Limitations
 
-Cloakix reduces risk but cannot guarantee that every identifier is found. Keep a human review
-step for public releases. Masked text that can be linked back to a person is *pseudonymized*,
-not anonymized, under GDPR, Saudi PDPL and similar laws. The six extra languages, the Pakistan
-pack, file masking and the gateway are experimental. Test them on your own data first.
+Cloakix is **alpha** software. It reduces risk but cannot guarantee that every identifier is
+found, so keep a human review step for public releases. Masked text that can be linked back to
+a person is *pseudonymized*, not anonymized, under GDPR, Saudi PDPL and similar laws.
+
+- The six extra languages, the Pakistan pack, file masking and the gateway are experimental.
+  Test them on your own data first.
+- PDF support covers simple, single-column text PDFs. Many others, including browser exports,
+  are refused rather than partly masked. OCR can misread identifiers.
+- A value split across lines or by extra spaces, such as a wrapped email address, may be missed.
 
 ## Contributing
 
 Contributions are welcome, especially new countries, languages and identifier formats. See
-[CONTRIBUTING.md](CONTRIBUTING.md). Never include real personal data. Report security issues
-privately via [SECURITY.md](SECURITY.md).
+[CONTRIBUTING.md](https://github.com/good2idnan/cloakix/blob/main/CONTRIBUTING.md). Never include
+real personal data. Report security issues privately via
+[SECURITY.md](https://github.com/good2idnan/cloakix/blob/main/SECURITY.md).
 
 ## License
 
-[Apache-2.0](LICENSE). The NER models are downloaded separately and keep their own licenses
-([NOTICE](NOTICE)).
+[Apache-2.0](https://github.com/good2idnan/cloakix/blob/main/LICENSE). The NER models are
+downloaded separately and keep their own licenses
+([NOTICE](https://github.com/good2idnan/cloakix/blob/main/NOTICE)).

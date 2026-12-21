@@ -1,7 +1,7 @@
 # Mask local files
 
-The Phase 4 pilot adds `cloakix file` and `cloakix.documents.mask_file`.
-Run `python -m pip install -e .` from a checkout that includes this feature.
+Use `cloakix file` or `cloakix.documents.mask_file`. Install with
+`pip install cloakix`. Office and PDF files need the extras below.
 The default profile uses local English and Arabic rules, GCC and Egypt
 formats and healthcare labels. No API server or LLM is required.
 
@@ -12,7 +12,7 @@ counts on success and returns a nonzero exit code on failure.
 
 ## Playground
 
-Install `python -m pip install -e ".[api,office,pdf]"` on Python 3.11+ and
+Install `pip install "cloakix[api,office,pdf]"` on Python 3.11+ and
 run `cloakix playground`. Open [Documents](http://127.0.0.1:8077) and drag
 files into the drop area or choose **Browse files**. Try **Mask files** on
 the sample batch first. The local server processes one file at a time.
@@ -113,7 +113,7 @@ UTF-8 byte order mark is preserved.
 
 ## Excel and Word
 
-Install `python -m pip install -e ".[office]"`. Use `.xlsx` and `.docx`
+Install `pip install "cloakix[office]"`. Use `.xlsx` and `.docx`
 files. Older Office formats and macro-enabled extensions are unsupported.
 
 ```shell
@@ -128,22 +128,27 @@ Check both the masking and the information lost in conversion.
 | Format | What the copy contains | What changes |
 |---|---|---|
 | XLSX | Scanned cell values on visible, hidden and very hidden sheets. Sheet visibility is retained. | Sheets become `Sheet1`, `Sheet2` and so on. Formulas, cached results and errors become redactions. Hyperlinks, comments, printed headers and footers, properties and styling are dropped. Previously hidden rows or columns can become visible. |
-| DOCX | One section of paragraphs, rectangular tables and plain header/footer text. Text split across runs is joined before masking. | Insertions become ordinary text. Deleted revisions, comments, direct hidden runs and original properties are dropped. Field paragraphs are replaced in full. Multiple sections, nested or merged tables and fields spanning paragraphs are unsupported. |
+| DOCX | One section of paragraphs, rectangular tables and plain header/footer text. Text split across runs is joined before masking. | Insertions become ordinary text. Deleted revisions and table rows, comments, direct hidden runs and original properties are dropped. Text hidden by a style is kept and becomes visible. Field paragraphs are replaced in full. Multiple sections, nested or merged tables and fields spanning paragraphs are unsupported. |
 
 Do not rely on styles or visibility to hide values. Check the contents of
 every sheet and table. Scanning does not join adjacent cells or paragraphs.
 The Office and PDF readers accept up to 16 MiB each and reject field
 selectors. Office archives are limited to 1,024 parts, 8 MiB per part and
-32 MiB expanded. Workbooks allow up to 64 sheets and 100,000 cells across
-declared sheet ranges. Word tables allow up to 5,000 cells each. These
+32 MiB expanded, using stored or deflated parts only. Workbooks allow up to
+64 sheets, 100,000 cells across the used sheet ranges and 67 million
+characters of cell text, counting repeated text each time. Sheet rows must
+be stored in order. Word tables allow up to 5,000 cells each. These
 limits do not bound the total memory of third-party parsers.
 
 ## PDF and opt-in OCR
 
-Use Python 3.11+ and `python -m pip install -e ".[pdf]"`. Digital PDFs must
+Use Python 3.11+ and `pip install "cloakix[pdf]"`. Digital PDFs must
 have simple, upright, single-column text with consistent extraction. For
-scans, install Tesseract separately on a trusted PATH and add the required
+scans, install Tesseract separately and add the required
 [language packs](https://github.com/tesseract-ocr/tessdata_fast).
+Cloakix runs the program named by `CLOAKIX_TESSERACT` (an absolute path),
+otherwise the first `tesseract` in an absolute `PATH` folder, then the
+standard Windows location. It never runs a copy from the current folder.
 The playground lists installed packs. Use Tesseract's standard location,
 place the packs in `share/tessdata` under the active Python environment,
 or set `TESSDATA_PREFIX` to the directory containing the traineddata files.
@@ -191,8 +196,8 @@ glyph availability and redaction counts. Review the rendered pages.
 Source objects, graphics,
 original fonts and metadata are discarded. Unsupported glyphs, inconsistent
 extraction, attachments, annotations, forms and complex layouts can stop
-the conversion. Limits include 50 pages, 1,200 points per input dimension
-and 50 lines per page. The simple Latin writer uses up to 528 points per
+the conversion. Limits include 50 pages, 1,200 points per input dimension,
+4 MiB of decompressed page content per file and 50 lines per page. The simple Latin writer uses up to 528 points per
 line in 11-point Helvetica.
 
 Scans are rejected by default. Use `--ocr` for English or `--ocr-language`
@@ -221,7 +226,8 @@ print(report.completed, report.skipped, report.failures, report.cancelled)
 - Use a trusted input folder and a separate private destination outside it.
   Directories, symlinks and unknown extensions are skipped. **Original filenames
   are retained** and may identify people. Review names separately.
-- The CLI uses local rules. Set languages and regions as needed. Run selectors
+- The CLI uses local rules unless you add `--ner` or `--multilingual-ner`.
+  Set languages, regions and domains as needed. Run selectors
   only on folders with compatible schemas. The SDK accepts a `policy_factory`
   that returns a fresh gateway policy for each attempt.
 - Choose 1–8 workers and 0–3 retries. At most one file is queued or running per

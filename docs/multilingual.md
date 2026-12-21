@@ -49,7 +49,7 @@ also be mistaken for a name.
 
 ## Add the shared model
 
-Install the NER extra in the checkout with `pip install -e ".[ner]"`. Select
+Install the NER extra with `pip install "cloakix[ner]"`. Select
 `multilingual_ner=True` for the new packs. `ner=True` on its own enables the
 existing Arabic and English checkpoints when those languages are selected.
 Use `ner=False` for rules-only operation and omit the shared flag.

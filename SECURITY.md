@@ -29,7 +29,8 @@ as above. Replace real values with fictitious ones that have the same format.
   outputs and temporary files private. Batch filenames are preserved. Review
   hidden sheets, unselected fields and OCR transcriptions before sharing.
 - Process untrusted documents in isolated, resource-limited workers with current
-  libraries and a trusted executable search path. Keep network access disabled
+  libraries and a trusted executable search path. Set `CLOAKIX_TESSERACT` to the
+  absolute path of the OCR program. Keep network access disabled
   after provisioning models and local OCR. Check for abandoned temporary files.
 - Keep the playground on loopback. Use synthetic input. The browser, extensions
   and clipboard can retain text outside the application's control.
@@ -43,5 +44,6 @@ as above. Replace real values with fictitious ones that have the same format.
   identifier is found. For high-risk releases, add human review.
 - Masked text that you can link back to a person (for example with the `hash` operator and
   its key) is **pseudonymized**, not anonymized, under GDPR, Saudi PDPL and similar laws.
-- Run the API inside your own network, set `CLOAKIX_API_KEY`, and do not log request bodies.
+- Run the API inside your own network, set `CLOAKIX_API_KEY` (required beyond localhost),
+  and do not log request bodies.
 - Keep `CLOAKIX_HASH_KEY` in a secrets manager; anyone with the key can link hashed tokens.

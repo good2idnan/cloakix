@@ -107,3 +107,47 @@ def test_batch_total_size_is_limited(client: TestClient) -> None:
     texts = ["x" * 20_000] * 6  # 120,000 characters > 100,000
     response = client.post("/v1/mask/batch", json={"texts": texts})
     assert response.status_code == 422
+
+
+def test_key_is_checked_before_the_body_is_read(
+    masker: Masker, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("CLOAKIX_API_KEY", "s3cret")
+    with TestClient(create_app(masker)) as c:
+        broken = c.post(
+            "/v1/mask", content=b"{not json", headers={"Content-Type": "application/json"}
+        )
+        assert broken.status_code == 401
+        assert c.post("/v1/not-a-route").status_code == 401
+        twice = [("X-API-Key", "s3cret"), ("X-API-Key", "s3cret")]
+        assert c.post("/v1/mask", json={"text": "x"}, headers=twice).status_code == 401
+        assert c.get("/health").status_code == 200
+        assert c.get("/v1/entities").status_code == 200
+
+
+def test_oversized_bodies_are_refused(masker: Masker, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("CLOAKIX_MAX_BATCH_CHARS", "1000")
+    monkeypatch.setenv("CLOAKIX_MAX_TEXT_LENGTH", "100")
+    monkeypatch.setenv("CLOAKIX_MAX_KNOWN_VALUES", "1")
+    big = b'{"text": "' + b"x" * 100_000 + b'"}'
+    json_type = {"Content-Type": "application/json"}
+    with TestClient(create_app(masker)) as c:
+        declared = c.post("/v1/mask", content=big, headers=json_type)
+        assert declared.status_code == 413
+        assert "x" * 50 not in declared.text
+
+        def chunks() -> Iterator[bytes]:
+            yield from (big[i : i + 4096] for i in range(0, len(big), 4096))
+
+        assert c.post("/v1/mask", content=chunks(), headers=json_type).status_code == 413
+
+
+def test_largest_valid_batch_fits_the_body_limit(client: TestClient) -> None:
+    import json
+
+    # 100,000 characters that JSON escapes to 12 bytes each.
+    body = json.dumps({"texts": ["\U0001f600" * 20_000] * 5}).encode()
+    response = client.post(
+        "/v1/mask/batch", content=body, headers={"Content-Type": "application/json"}
+    )
+    assert response.status_code == 200

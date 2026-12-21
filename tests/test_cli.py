@@ -28,3 +28,40 @@ def test_download_missing_ner(monkeypatch, capsys):
     assert main(["download-models"]) == 1
     err = capsys.readouterr().err
     assert "Python 3.11" in err and "cloakix[ner]" in err
+
+
+def test_serve_refuses_network_hosts_without_a_key(monkeypatch, capsys):
+    monkeypatch.delenv("CLOAKIX_API_KEY", raising=False)
+    assert main(["serve", "--host", "0.0.0.0"]) == 2
+    assert "CLOAKIX_API_KEY" in capsys.readouterr().err
+
+
+def test_serve_starts_on_loopback_with_a_key_or_an_explicit_opt_out(monkeypatch):
+    uvicorn = pytest.importorskip("uvicorn")
+    started = []
+    monkeypatch.setattr(uvicorn, "run", lambda *args, **kwargs: started.append(kwargs["host"]))
+    monkeypatch.delenv("CLOAKIX_API_KEY", raising=False)
+    assert main(["serve"]) == 0
+    assert main(["serve", "--host", "::1"]) == 0
+    assert main(["serve", "--host", "0.0.0.0", "--allow-no-key"]) == 0
+    monkeypatch.setenv("CLOAKIX_API_KEY", "s3cret")
+    assert main(["serve", "--host", "0.0.0.0"]) == 0
+    assert started == ["127.0.0.1", "::1", "0.0.0.0", "0.0.0.0"]
+
+
+def test_batch_rules_only_by_default(tmp_path, capsys):
+    source, target = tmp_path / "in", tmp_path / "out"
+    source.mkdir()
+    (source / "notes.json").write_text('{"note": "mail a@b.com"}', encoding="utf8")
+    assert main(["batch", str(source), str(target), "--workers", "1"]) == 0
+    masked = json.loads((target / "notes.json").read_text(encoding="utf8"))
+    assert masked == {"note": "mail [REDACTED]"}
+
+
+@pytest.mark.ner
+def test_batch_ner_masks_names_without_titles(tmp_path, capsys):
+    source, target = tmp_path / "in", tmp_path / "out"
+    source.mkdir()
+    (source / "notes.json").write_text('{"patient": "Sara Ahmed"}', encoding="utf8")
+    assert main(["batch", str(source), str(target), "--ner", "--workers", "1"]) == 0
+    assert "Sara" not in (target / "notes.json").read_text(encoding="utf8")

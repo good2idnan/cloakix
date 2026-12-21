@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+import logging
 import os
-import shutil
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -18,6 +18,15 @@ from reportlab.pdfgen.canvas import Canvas
 
 from ._core import DocumentError, Run
 from .pdf_layout import Line, PageWriter
+
+# pypdf and fpdf2 messages can quote raw document bytes, such as a malformed font map.
+# Keep them out of logs unless the application configured these loggers itself.
+for _name in ("pypdf", "fpdf"):
+    if logging.getLogger(_name).level == logging.NOTSET:
+        logging.getLogger(_name).setLevel(logging.CRITICAL)
+
+# Decompressed page drawing commands per document. Simple text pages use a few KB each.
+_CONTENT_LIMIT = 4 * 1024 * 1024
 
 # PDFium's native API must not be called concurrently from multiple threads.
 _LOCK = Lock()
@@ -83,12 +92,24 @@ def _dictionary(source: Any, name: str) -> Any:
 
 
 def _tesseract() -> list[str]:
-    exe = shutil.which("tesseract")
-    if not exe:
-        default = Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe")
-        if not default.is_file():
-            raise DocumentError("tesseract_required")
-        exe = str(default)
+    # Never run a program from the current folder. Windows searches it before PATH by
+    # default, so a tesseract.exe saved next to downloaded scans would run instead.
+    # Only absolute PATH entries, the standard Windows location or CLOAKIX_TESSERACT count.
+    configured = os.environ.get("CLOAKIX_TESSERACT")
+    if configured:
+        candidates = [Path(configured)]
+    else:
+        name = "tesseract.exe" if sys.platform == "win32" else "tesseract"
+        folders = (f.strip('"') for f in os.environ.get("PATH", "").split(os.pathsep))
+        candidates = [Path(f) / name for f in folders if f and os.path.isabs(f)]
+        if sys.platform == "win32":
+            candidates.append(Path(r"C:\Program Files\Tesseract-OCR\tesseract.exe"))
+    exe = next(
+        (str(c) for c in candidates if c.is_absolute() and c.is_file() and os.access(c, os.X_OK)),
+        None,
+    )
+    if exe is None:
+        raise DocumentError("tesseract_required")
     command = [exe]
     packs = Path(sys.prefix) / "share" / "tessdata"
     if "TESSDATA_PREFIX" not in os.environ and packs.is_dir():
@@ -264,9 +285,16 @@ def convert_pdf(data: bytes, run: Run, *, ocr: str) -> bytes:
     )
     with _LOCK:
         original = pdfium.PdfDocument(data)
+    budget = _CONTENT_LIMIT
     try:
         for i, page in enumerate(reader.pages):
             run.check()
+            # Measure the drawing commands with pypdf's bounded decoder before PDFium loads
+            # the page. A few KB can expand to gigabytes, and pages can share one stream.
+            content = page.get_contents()
+            budget -= len(content.get_data()) if content is not None else 0
+            if budget < 0:
+                raise DocumentError("document_limit")
             with _LOCK:
                 rendered = original[i]
             try:

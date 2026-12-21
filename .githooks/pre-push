@@ -1,0 +1,12 @@
+#!/bin/sh
+# Run the CI checks before every push. Enable once per clone:
+#   git config core.hooksPath .githooks
+# Skip once with: git push --no-verify
+root=$(git rev-parse --show-toplevel) || exit 1
+for python in "$root/.venv/Scripts/python.exe" "$root/.venv/bin/python"; do
+    if [ -x "$python" ]; then
+        exec "$python" "$root/scripts/check.py"
+    fi
+done
+echo "pre-push: no .venv in $root. See CONTRIBUTING.md." >&2
+exit 1

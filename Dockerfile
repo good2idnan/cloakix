@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 # Cloakix REST API with Arabic + English NER models baked in (runs offline).
 #   docker build -t cloakix .
-#   docker run -p 127.0.0.1:8000:8000 cloakix
+#   docker run -p 127.0.0.1:8000:8000 -e CLOAKIX_API_KEY cloakix
+# Set CLOAKIX_API_KEY first. The server refuses 0.0.0.0 without a key.
 FROM python:3.12-slim-trixie AS build
 
 # Apply available base-image fixes without shipping the apt package lists.
