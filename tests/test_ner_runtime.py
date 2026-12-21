@@ -9,6 +9,7 @@ from types import SimpleNamespace
 import pytest
 
 from cloakix import Masker
+from cloakix.ner import transformers_ner
 from cloakix.ner.spec import NerModelSpec
 from cloakix.ner.transformers_ner import TransformersNerRecognizer, _chunks
 
@@ -38,6 +39,12 @@ def test_concurrent_model_startup(monkeypatch):
     assert calls == ["v1", "v2"]
 
 
+def test_unsupported_python_rejects_model_load_before_import(monkeypatch):
+    monkeypatch.setattr(transformers_ner, "sys", SimpleNamespace(version_info=(3, 10)))
+    with pytest.raises(ImportError, match=r"Python 3\.11"):
+        TransformersNerRecognizer(spec("unsupported")).load()
+
+
 def test_offline_failure_can_retry_and_restores_settings(monkeypatch):
     import os
 
@@ -62,6 +69,8 @@ def test_offline_failure_can_retry_and_restores_settings(monkeypatch):
         )
 
     monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    # Simulate a supported model runtime even when the core suite runs on 3.10.
+    monkeypatch.setattr(transformers_ner, "sys", SimpleNamespace(version_info=(3, 11)))
     monkeypatch.setenv("DISABLE_SAFETENSORS_CONVERSION", "prior")
     monkeypatch.setitem(sys.modules, "transformers", SimpleNamespace(pipeline=factory))
     monkeypatch.setitem(sys.modules, "transformers.utils", SimpleNamespace(logging=log))

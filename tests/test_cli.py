@@ -19,3 +19,12 @@ def test_cli_mask_json(capsys: pytest.CaptureFixture[str]) -> None:
 def test_cli_entities(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["entities"]) == 0
     assert "NATIONAL_ID" in capsys.readouterr().out
+
+
+def test_download_missing_ner(monkeypatch, capsys):
+    from cloakix import masker
+
+    monkeypatch.setattr(masker.importlib.util, "find_spec", lambda _: None)
+    assert main(["download-models"]) == 1
+    err = capsys.readouterr().err
+    assert "Python 3.11" in err and "cloakix[ner]" in err

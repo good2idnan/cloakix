@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cloakix · Masking playground</title>
+  <link rel="icon" href="/static/mark.svg">
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+<header><nav><strong><img alt="" src="/static/mark.svg">Cloakix</strong><span>Local rules</span></nav></header>
+<main>
+  <h1>Masking playground</h1>
+  <p>Try synthetic examples from eight language packs. Text stays on this machine.</p>
+  <section class="controls" aria-label="Settings">
+    <label>Example <select id="samples"></select></label>
+    <label>Replace with <select id="operator">
+      <option value="redact">Redaction</option>
+      <option value="tag">Numbered tags</option>
+      <option value="type">Identifier type</option>
+    </select></label>
+  </section>
+  <section class="panes" aria-label="Masking workspace">
+    <article><div><label for="input">Original text</label><button id="clear">Clear</button></div>
+      <textarea id="input" dir="auto" autocomplete="off" spellcheck="false" maxlength="20000" placeholder="Paste synthetic text here"></textarea>
+      <footer><small id="length"></small><button id="mask">Mask text →</button></footer>
+    </article>
+    <article><div><h2>Masked text</h2><button id="copy" disabled>Copy</button></div>
+      <output id="output" dir="auto" aria-live="polite"></output>
+      <footer><small id="summary" role="status">Ready</small></footer>
+    </article>
+  </section>
+  <p class="note">Review the result before sharing. Names without context can be missed. Press Ctrl + Enter to run.</p>
+</main>
+</body>
+</html>

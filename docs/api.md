@@ -7,11 +7,23 @@ The standard masking server does not expose session or restoration routes.
 
 ```bash
 docker build -t cloakix .
-docker run -p 8000:8000 -e CLOAKIX_API_KEY=change-me cloakix
+docker run --read-only --tmpfs /tmp:rw,nosuid,nodev,size=128m \
+  --cap-drop ALL --security-opt no-new-privileges \
+  -p 127.0.0.1:8000:8000 -e CLOAKIX_API_KEY cloakix
 ```
 
-Or without Docker: `pip install -e ".[ner,api]"`, then `cloakix serve --host 0.0.0.0 --port 8000`.
+Set `CLOAKIX_API_KEY` in the calling environment before starting the service.
+For a local checkout run `pip install -e ".[ner,api]"`, then
+`cloakix serve --host 127.0.0.1 --port 8000`.
 Interactive docs are served at `http://localhost:8000/docs`.
+
+Use the [local file commands](documents.md) for Office, PDF and batch jobs.
+The image serves text requests and ships the Arabic and English models.
+It runs as UID 65532 in a minimal Debian runtime. Use the HTTP health
+endpoint for diagnostics. The runtime omits a shell, package manager
+and SQLite extension. Run the optional SQLite gateway on a full Python
+installation. See the [review and offline tests](phase-4-security-review.md).
+The [playground](phase-4-validation.md#local-playground) is a separate loopback app.
 
 ## Endpoints
 

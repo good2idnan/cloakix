@@ -50,8 +50,15 @@ Use [custom packs](docs/custom-packs.md) to add application-specific recognizers
   some characters visible.
 - **Use it from any stack.** A Python library, a CLI for text and files, a REST API, a Docker
   image and an experimental LLM privacy gateway.
+- **Review documents locally.** Mask one file or a folder. Optional readers create
+  simplified copies of Excel, Word and PDF documents.
 
 ## Quick start
+
+Use **Python 3.11 or newer** for the models, framework adapters or PDF reader.
+Python 3.10 can still run the core rules. On that interpreter, installing
+these extras skips their dependencies. Use `Masker(ner=True)` when models
+are required so a missing model runtime stops processing.
 
 ```bash
 git clone https://github.com/good2idnan/cloakix.git && cd cloakix
@@ -73,20 +80,36 @@ masker.mask("میرا نام علی خان ہے۔ موبائل 0300 1234567").te
 # 'میرا نام <PERSON_1> ہے۔ موبائل <PHONE_1>'
 ```
 
-**Local files**
+**Try the local playground**
+
+Run `cloakix playground` with the API extra installed and open
+[127.0.0.1:8077](http://127.0.0.1:8077). Try synthetic examples in Arabic,
+English, Urdu, Roman Urdu, Hindi, French, German and Spanish. The playground
+uses local rules and shows the masked text and counts. See the
+[walkthrough](docs/phase-4-validation.md#local-playground).
+
+**Local files and folders**
 
 ```bash
 cloakix file notes.txt masked.txt
 cloakix file visits.csv masked.csv --redact account --scan notes
+cloakix batch incoming protected --workers 2
 ```
 
 The CSV command removes the full account value, scans notes and leaves other
-columns unchanged. See [file masking](docs/documents.md) for JSON paths and limits.
+columns unchanged. Batch jobs keep original filenames. Choose a private output
+folder outside the input directory.
+
+On Python 3.11+, run `pip install -e ".[office,pdf]"` to add XLSX, DOCX and
+simple Latin-text PDF support. For example, run `cloakix file notes.docx copy.docx`.
+These copies lose formatting. Excel formulas are redacted. Scans need local
+English Tesseract and explicit `--ocr`. Check the [format limits](docs/documents.md)
+and review every output before sharing.
 
 **REST API (Docker)**
 
 ```bash
-docker build -t cloakix . && docker run -d -p 8000:8000 cloakix
+docker build -t cloakix . && docker run -d -p 127.0.0.1:8000:8000 cloakix
 curl -X POST localhost:8000/v1/mask -H "Content-Type: application/json" \
      -d '{"text": "Call me on +971 50 123 4567"}'
 # {"masked_text": "Call me on <PHONE_1>", "entities": [...]}
@@ -146,11 +169,13 @@ Cloakix combines **rules** and **AI models**:
 | Part | Technology | Install |
 |---|---|---|
 | Rules engine | Cloakix's own code (Python standard library only) | included |
-| Arabic names and places | [CAMeLBERT-Mix NER](https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-mix-ner), CAMeL Lab, NYU Abu Dhabi (Apache-2.0) | `[ner]` |
+| Arabic names and places | [CAMeLBERT-Mix NER](https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-mix-ner), CAMeL Lab, NYU Abu Dhabi (Apache-2.0) | `[ner]`, Python 3.11+ |
 | English names and places | [BERT-base NER](https://huggingface.co/dslim/bert-base-NER) (MIT) | `[ner]` |
 | Names in the six opt-in languages | [DistilBERT multilingual NER](https://huggingface.co/Davlan/distilbert-base-multilingual-cased-ner-hrl) (AFL-3.0), optional | `[ner]` |
-| Model runtime | Hugging Face Transformers + PyTorch, CPU only | `[ner]` |
-| REST API | FastAPI · Uvicorn | `[api]` |
+| Model runtime | Hugging Face Transformers + PyTorch, CPU in Docker | `[ner]`, Python 3.11+ |
+| REST API and local playground | FastAPI · Uvicorn | `[api]` |
+| Excel and Word | openpyxl · python-docx · defusedxml | `[office]` |
+| PDF | pypdf · PDFium · ReportLab · Pillow | `[pdf]`, Python 3.11+ |
 
 Without the models, Cloakix still runs on rules alone. Names are then found only after titles
 such as `الدكتور` or `Dr.`, after relatives and staff (`ابني`, `موظف`) and in sign-offs. [How it works →](docs/how-it-works.md)
@@ -180,7 +205,8 @@ Results on synthetic data are a starting point. Always evaluate on a sample of y
 | [Custom packs](docs/custom-packs.md) | Add your own identifiers without changing Cloakix |
 | [REST API](docs/api.md) | Endpoints, Docker, configuration |
 | [Experimental privacy gateway](docs/gateway.md) | Try local chat with masked messages and optional one-time restoration |
-| [Local files](docs/documents.md) | Mask TXT, selected CSV columns and nested JSON or JSON Lines fields |
+| [Local files and batches](docs/documents.md) | TXT, CSV, JSON, JSON Lines, XLSX, DOCX, PDF and optional English OCR |
+| [Phase 4 checks](docs/phase-4-validation.md) | Playground, architecture, package checks and [dependency review](docs/phase-4-security-review.md) |
 | [Supported identifiers](docs/entities.md) | Every type and its validation rule |
 | [How it works](docs/how-it-works.md) | Normalization, scoring, merging |
 | [Extending](docs/extending.md) | Add a country, language or industry in one file |

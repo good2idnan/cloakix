@@ -1,0 +1,45 @@
+name: Offline image and dependency checks
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: pip install uv
+      - name: Check all supported interpreters and extras
+        run: uv audit
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      SCANNER: aquasec/trivy@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --pull -t cloakix:check .
+      - name: Check the packaged REST service with both models offline
+        run: |
+          docker run --rm --network none --read-only --tmpfs /tmp:rw,nosuid,nodev,size=128m \
+            --cap-drop ALL --security-opt no-new-privileges \
+            -i --entrypoint python cloakix:check - < scripts/check_image.py
+      - name: Scan the exported image locally
+        run: |
+          docker image save -o "$RUNNER_TEMP/image.tar" cloakix:check
+          docker run --rm -v trivy-cache:/root/.cache "$SCANNER" image --download-db-only
+          docker run --rm --network none -v trivy-cache:/root/.cache \
+            --mount "type=bind,source=$RUNNER_TEMP/image.tar,target=/image.tar,readonly" \
+            "$SCANNER" image --offline-scan --skip-db-update --skip-java-db-update \
+            --timeout 15m --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --input /image.tar

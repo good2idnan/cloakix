@@ -2,23 +2,26 @@
 
 ## Four-phase plan
 
-Updated 15 December 2026. **Phase 2 is on GitHub. Phase 4 has started with
-local file masking.** Phase 3 language pilots continue separately. Each phase
-links to its task list and acceptance criteria.
+Updated 17 December 2026. **Phase 4 is on GitHub in
+[pull request #1](https://github.com/good2idnan/cloakix/pull/1).
+The local workflow matrix passes. Hosted verification remains open.** Phase 3
+language pilots continue separately. Each phase links to its task list and
+acceptance criteria.
 
 | Phase | Status | Scope and remaining work |
 |---|---|---|
 | [1. Multilingual foundation](#phase-1) | Implemented, review pending | Language routing, custom detectors, Urdu and Roman Urdu rules, Pakistan formats and offline benchmarks. Validate the experimental packs with independent reviewers. |
 | [2. Reversible masking and LLM gateway](#phase-2) | Local privacy review complete | See the [findings and fixes](docs/phase-2-privacy-review.md). Independent review and deployment checks remain open. |
 | [3. International expansion](#phase-3) | Pilot in progress | Hindi, French, German and Spanish have experimental language support. Improve standalone Hindi names, validate mixed-language text and add country-specific formats for India, the UK, the US and European countries. |
-| [4. Documents, deployment and community](#phase-4) | D1 verified locally | [TXT, CSV, JSON and JSON Lines](docs/documents.md) are available in the local SDK and CLI. Excel and DOCX are next. PDF, OCR, batch processing, the playground and release automation remain open. |
+| [4. Documents, deployment and community](#phase-4) | [PR #1](https://github.com/good2idnan/cloakix/pull/1) open | [Seven file formats and batch jobs](docs/documents.md), [playground and release rehearsal](docs/phase-4-validation.md). Track [remaining Debian findings](docs/phase-4-security-review.md), verify hosted CI and test publishing on a staging index. |
 
 ### Phase 4 milestone
 
 Use `cloakix file visits.csv masked.csv --redact account --scan notes` on a
 synthetic CSV. This removes the entire account field and detects identifiers in
 notes. Other columns pass through. Follow the [file guide](docs/documents.md)
-for nested paths, streaming limits and the memory benchmark.
+for nested paths, Office copies, PDF limits, English OCR and the memory benchmark.
+Run `cloakix playground` with the API extra to try the eight language examples.
 
 ### Phase 2 milestone
 
@@ -36,10 +39,16 @@ session stores and local models. Before deployment, verify the remaining
 
 ### Before the next release
 
-The latest offline run passed **585 tests with 97% coverage**. The
-[Phase 2 hosted CI run](https://github.com/good2idnan/cloakix/actions/runs/49527429733)
-could not start because of an account billing lock. The
-[release checklist](#release-checks-and-phase-1-approval) tracks clean-install
+The [Phase 4 offline run](docs/phase-4-validation.md) passed **680 tests with
+95% coverage**. One known rare Arabic name remains an expected failure. The
+[first Phase 4 hosted run](https://github.com/good2idnan/cloakix/actions/runs/49989660666)
+and [latest run](https://github.com/good2idnan/cloakix/actions/runs/49996034161)
+stopped before any workflow steps executed. The latest run created 12 failed or
+cancelled jobs, and its annotations report the account billing lock. The
+[local Linux and Windows
+matrix](docs/phase-4-validation.md#pull-request-checks) passed. After the
+billing lock clears, rerun the [latest PR checks](https://github.com/good2idnan/cloakix/pull/1/checks).
+The [release checklist](#release-checks-and-phase-1-approval) tracks clean-install
 verification, hosted CI and review of API privacy behavior. Independent language
 review on fresh examples also remains open.
 
@@ -112,7 +121,7 @@ lets new detectors reuse the existing output and offset contracts.
 
 | Area | Status | Evidence and remaining work |
 |---|---|---|
-| Python and packaging | Implemented | Typed Python 3.10+ library, Hatchling, Apache-2.0, zero mandatory runtime dependencies. Public exports include `Masker`, `Entity`, `MaskResult` and `ENTITIES`. Optional `ner`, `api`, `all` and `dev` extras. [Package](pyproject.toml) · [Exports](src/cloakix/__init__.py) |
+| Python and packaging | Implemented | Typed Python 3.10+ rules engine with zero mandatory runtime dependencies. NER, PDF and framework extras require Python 3.11+. Hatchling, Apache-2.0. [Package](pyproject.toml) · [Exports](src/cloakix/__init__.py) |
 | Languages and regions | Partial | Arabic and English, six GCC countries and Egypt, plus healthcare. Packs can be selected separately. Shared-script language identification, Urdu, Hindi, French, German and Spanish packs are missing. [Packs](src/cloakix/packs.py) · [Regions](src/cloakix/regions/__init__.py) |
 | Detection | Implemented with limits | 19 types, 18 masked by default. Names, locations, organizations (opt-in), phone, email, URL, social handle, IP, national ID, passport, MRN, insurance, reference, generic ID, card, IBAN, bank account, date and address. Checks range from checksums to patterns and context. [Catalog](src/cloakix/entities.py) · [Rules](docs/entities.md) |
 | Entity gaps | Partial | Dates lack a separate birth-date label. Address coverage centers on P.O. boxes and contextual postal codes. Employee and customer IDs may receive generic tags. Dedicated credentials, API keys, access tokens, passwords, MAC addresses and tax ID types are missing. |
@@ -348,7 +357,11 @@ completed item to a reviewed change and its test or evaluation evidence.
 
 - [x] **R0** Review published code and the local working tree, packs, dependencies, model declarations, documentation, tests and workflow status. Record results above.
 - [ ] **R1** Review the pending masking and performance fixes independently of the demo changes. Verify CLI, API and SDK outputs on a clean checkout of the intended release. **S** · Requires maintainer review.
-- [ ] **R2** Restore hosted check execution, run the existing matrix and record a green baseline. Add an offline model smoke job using pinned assets. **M** · Requires runner access and a model cache.
+- [ ] **R2** Restore hosted execution and record a green baseline for the current PR commit.
+  - [x] Add the [offline API and model check](.github/workflows/release-checks.yml) for the two pinned checkpoints.
+  - [x] Push Phase 4 and trigger the [PR workflow](https://github.com/good2idnan/cloakix/actions/runs/49989660666). The [job annotation](https://github.com/good2idnan/cloakix/actions/runs/49989660666/job/154089961203) reports an account billing lock. No job executed a step.
+  - [x] Pin Node 24 versions of checkout and setup-python, disable persisted Git credentials and validate both workflow files with actionlint.
+  - [ ] Restore GitHub Actions access and verify all 12 hosted jobs on the latest commit. Keep local test evidence separate from hosted acceptance.
 - [ ] **R3** Correct privacy claims and examples, clarify optional model downloads, eliminate echoed input from validation details and validate service configuration. **M** · Requires API compatibility tests and review of error contracts.
 - [x] **R4** Maintainer approved Phase 1, including the proposed language sequence and benchmark criteria, on 14 December 2026.
 
@@ -514,24 +527,44 @@ selection and country-specific identifier validation have independent checklists
   - [x] Apply explicit whole-field redaction and selected free-text scans. Preserve unselected cells, field order and Unicode.
   - [x] Add bounded JSON, nested field selectors, array wildcards, escaped keys and streaming JSON Lines.
   - [x] Verify optional file-local pseudonyms across records, strict input policies, cancellation and refusal to overwrite existing files.
-- [ ] **D2** Add optional Excel and DOCX readers and writers. Cover hidden sheets, formulas and cached values, headers, comments, tracked changes and metadata. **L per format** · Requires D1, parser license review and round-trip fixtures.
-- [ ] **D3** Add PDF text extraction and actual content redaction with independent extraction and visual verification. Inventory metadata, attachments and image layers. **XL** · Requires D1, a reviewed PDF library and a declared supported subset. OCR is a separate **XL** option.
-- [ ] **D4** Complete bounded batch execution and deployment guidance. **L** · Requires F6, G2 and D1.
+- [x] **D2** Add optional [Office value copies](src/cloakix/documents/office.py) for the supported XLSX and DOCX subset. [Round-trip tests](tests/test_office.py) reopen output and inspect ZIP parts.
+  - [x] Scan hidden sheets. Replace formulas and cached results. Retain safe literal strings and remove links, comments, headers and source properties from workbooks.
+  - [x] Join split Word runs, scan paragraphs, simple tables, headers, footers and inserted text. Discard deletions, comments and original metadata. Reject embedded media and unsupported layouts.
+- [x] **D3** Add [text-only PDF reconstruction](src/cloakix/documents/pdf.py) for simple Latin text pages. Inventory metadata, attachments and image objects. [Reopen, extract and compare rendered pixels](tests/test_pdf.py). Refuse annotations, attachments and unsupported layouts.
+  - [x] Keep scans disabled by default. Test opt-in local Tesseract English OCR on a single-image page and visually inspect the reconstructed output.
+  - [ ] Evaluate other OCR languages and complex layouts on separate reviewed fixtures.
+- [x] **D4** Complete bounded batch execution and deployment guidance.
   - [x] Add single-file cancellation, atomic publication and aggregate counts without input text or paths.
-  - [ ] Implement multi-file scheduling, backpressure, safe retries, batch metrics and deployment guidance.
-- [ ] **D5** Package the existing sibling playground after code and license review. Use loopback defaults, synthetic examples, local assets and no retained input. **M** · Requires F3 and G1.
-- [ ] **D6** Build and install wheel and source archives in clean environments, scan dependencies and images, generate an inventory of shipped components and test signed or trusted releases against a staging index. **L** · Requires R2, approved publishing identity and artifact review.
-- [ ] **D7** Publish reproducible aggregate reports, API examples, architecture diagrams and extension recipes. Update the README, contribution guide, security policy and changelog for each supported release. **M** · Requires verified reports and package tests.
+  - [x] [Bounded directory jobs](src/cloakix/documents/batch.py) and CLI with per-worker backpressure, bounded I/O retries, cancellation and aggregate counts. [Tests](tests/test_document_batch.py) verify partial success and no overwrite.
+  - [x] Document [operating limits and deployment guidance](docs/documents.md#directory-jobs).
+- [x] **D5** Ship a [loopback playground](src/cloakix/playground) with local assets and synthetic examples. The sibling project lacked a separate license, so the packaged UI is a fresh implementation. Checked desktop and mobile layouts, all eight examples and clearing input.
+- [ ] **D6** Verify the release with R2, an approved publishing identity and artifact review.
+  - [x] [Build and install](scripts/check_release.py) a wheel and the wheel rebuilt from the source archive in separate clean environments. Compare contents, record hashes and license metadata and exercise a disposable local signature.
+  - [x] Audit dependencies and scan the local Docker image. Record [findings and scope](docs/phase-4-validation.md#release-checks).
+  - [x] Add [document CI](.github/workflows/ci.yml) and a [manual offline model and image check](.github/workflows/release-checks.yml).
+  - [x] Run all 12 workflow jobs locally from the pushed Git archives on Windows and Ubuntu 26.04. Core, document packaging and gateway checks passed.
+  - [x] Push the workflow and checklist follow-up and retrigger CI for commit 2795171. The [hosted run](https://github.com/good2idnan/cloakix/actions/runs/49995726264) again hit the account billing lock before any steps started.
+  - [x] Verify the rerun for commit 177c561. [Run 49996034161](https://github.com/good2idnan/cloakix/actions/runs/49996034161) ended with 12 failed or cancelled jobs and zero steps because the account billing lock remained active.
+  - [x] Trace all 48 Python advisories to the obsolete filelock and orjson dependency paths. The all-extras audit after the test client update found **0 matches in 125 packages**. The [review](docs/phase-4-security-review.md) lists the affected versions and upgrade guidance.
+  - [x] Review the 197 Debian package matches and remove unused components from the API image. The [final scan](docs/phase-4-security-review.md#api-container) found **45 matches across 24 advisory IDs**, down from 98 IDs. No high or critical matches remain.
+  - [x] Verify all native Python extensions and both pinned models in the [read-only offline API test](scripts/check_image.py). Confirm health checks, API-key enforcement and masking.
+  - [x] Retest the 3.10 core, 3.11 framework stack and 3.12 offline model suite. Add compatibility checks to CI. Keep weights-only loading for the Arabic model.
+  - [ ] Track 28 medium, 12 low and 5 unknown Debian matches. No fixed version was listed on 17 December. Review updates to the pinned base and runtime libraries, rebuild, rescan and document the release decision.
+  - [ ] Revalidate the Arabic checkpoint before allowing PyTorch 2.16+. Reassess the framework clients before the temporary serializer's support window ends in May 2027.
+  - [ ] Complete R2 and run the separate manual image and dependency workflow on GitHub.
+  - [ ] Approve the inventory and test a trusted or signed release on a staging index.
+- [x] **D7** Add [reproduction steps, architecture, examples and extension guidance](docs/phase-4-validation.md). Update README, contribution guide, security policy and unreleased changelog. Public release remains gated by D6.
 
 **Acceptance**
 
-- [x] The [34 document tests](tests/test_documents.py) cover unselected values, row order, types, Unicode, quoted newlines, nested arrays, consistency and failure handling. The [CSV memory check](benchmarks/document_memory.py) verified 512 and 8,192 rows. The larger 33,870,612-byte source used 221,758 peak traced Python bytes on Windows with rules only. See [measurement limits](docs/documents.md#reproduce-the-checks).
-- [ ] Reopen each supported output and inspect hidden content, metadata and extracted text for synthetic markers. Verify actual removal in PDFs. Strict mode rejects unsupported scans, images, embedded objects and layouts without publishing a partial result.
-- [ ] A clean installation runs offline using prepared assets. CI passes on supported platforms, scans have reviewed outcomes, and the release inventory includes licenses and versions. A contributor can run the playground and add an example pack from the published guide.
+- [x] The [34 core file tests](tests/test_documents.py) cover unselected values, row order, types, Unicode, quoted newlines, nested arrays, consistency and failure handling. The [CSV memory check](benchmarks/document_memory.py) verified 512 and 8,192 rows. The larger 33,870,612-byte source used 221,701 peak traced Python bytes on Windows with rules only. See [measurement limits](docs/documents.md#reproduce-the-checks).
+- [x] Reopen the supported fixture outputs and inspect hidden content, metadata and extracted text for synthetic markers. Verify removal in PDFs using rendered pixels. Reject unsupported scans, images, embedded objects and layouts covered by these fixtures without publishing a partial result.
+- [x] Verify a clean offline installation with prepared assets. Run all 57 file and playground tests against the installed wheel. Try the packaged playground and the custom pack recipe.
+- [ ] CI passes on supported platforms, scans have reviewed outcomes, and the release inventory includes approved licenses and versions.
 
 ## 6. Approval checkpoint
 
 The maintainer approved **Phase 1, F1–F7** with the proposed language sequence.
 The maintainer approved the Phase 2 push and requested a Phase 4 start.
-The [four-phase plan](#four-phase-plan) tracks local D1 progress. External
+The [four-phase plan](#four-phase-plan) tracks Phase 4 progress. External
 provider use and production deployment remain pending.

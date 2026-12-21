@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 import re
+import sys
 import threading
 import unicodedata
 from collections.abc import Iterable, Iterator, Sequence
@@ -26,7 +27,7 @@ from cloakix.recognizers.names import (
     arabic_prefix_variants,
 )
 
-INSTALL_HINT = 'NER models need extra packages: pip install "cloakix[ner]"'
+INSTALL_HINT = 'NER requires Python 3.11+ and the model packages. Run pip install "cloakix[ner]"'
 
 _WORD = re.compile(
     r"(?:[^\W_]|[\u0300-\u036f\u0900-\u0903\u093a-\u094f\u0951-\u0957\u0962-\u0963])+"
@@ -248,6 +249,8 @@ class TransformersNerRecognizer(Recognizer):
             self._pipe = shared.pipe
 
     def _create_pipeline(self) -> Any:
+        if sys.version_info < (3, 11):
+            raise ImportError(INSTALL_HINT)
         try:
             from transformers import pipeline
             from transformers.utils import logging as hf_logging
