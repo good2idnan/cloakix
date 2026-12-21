@@ -2,7 +2,7 @@
 
 ## Four-phase plan
 
-Updated 17 December 2026. **Phase 4 is on GitHub in
+Updated 21 December 2026. **Phase 4 merged into `main` through
 [pull request #1](https://github.com/good2idnan/cloakix/pull/1).
 The local workflow matrix passes. Hosted verification remains open.** Phase 3
 language pilots continue separately. Each phase links to its task list and
@@ -13,7 +13,7 @@ acceptance criteria.
 | [1. Multilingual foundation](#phase-1) | Implemented, review pending | Language routing, custom detectors, Urdu and Roman Urdu rules, Pakistan formats and offline benchmarks. Validate the experimental packs with independent reviewers. |
 | [2. Reversible masking and LLM gateway](#phase-2) | Local privacy review complete | See the [findings and fixes](docs/phase-2-privacy-review.md). Independent review and deployment checks remain open. |
 | [3. International expansion](#phase-3) | Pilot in progress | Hindi, French, German and Spanish have experimental language support. Improve standalone Hindi names, validate mixed-language text and add country-specific formats for India, the UK, the US and European countries. |
-| [4. Documents, deployment and community](#phase-4) | [PR #1](https://github.com/good2idnan/cloakix/pull/1) open | [Seven file formats and batch jobs](docs/documents.md), [playground and release rehearsal](docs/phase-4-validation.md). Track [remaining Debian findings](docs/phase-4-security-review.md), verify hosted CI and test publishing on a staging index. |
+| [4. Documents, deployment and community](#phase-4) | Merged into `main`, release checks pending | [Seven file formats and batch jobs](docs/documents.md), [playground and release rehearsal](docs/phase-4-validation.md). Track [remaining Debian findings](docs/phase-4-security-review.md), verify hosted CI and test publishing on a staging index. |
 
 ### Phase 4 milestone
 
@@ -41,13 +41,12 @@ session stores and local models. Before deployment, verify the remaining
 
 The [Phase 4 offline run](docs/phase-4-validation.md) passed **680 tests with
 95% coverage**. One known rare Arabic name remains an expected failure. The
-[first Phase 4 hosted run](https://github.com/good2idnan/cloakix/actions/runs/49989660666)
-and [latest run](https://github.com/good2idnan/cloakix/actions/runs/49996034161)
-stopped before any workflow steps executed. The latest run created 12 failed or
-cancelled jobs, and its annotations report the account billing lock. The
-[local Linux and Windows
-matrix](docs/phase-4-validation.md#pull-request-checks) passed. After the
-billing lock clears, rerun the [latest PR checks](https://github.com/good2idnan/cloakix/pull/1/checks).
+[local Linux and Windows matrix](docs/phase-4-validation.md#pull-request-checks)
+passed. An account billing lock stopped the
+[PR rerun](https://github.com/good2idnan/cloakix/actions/runs/49996554447/attempts/2)
+and the [merge run](https://github.com/good2idnan/cloakix/actions/runs/50732430422)
+before any steps ran. Once GitHub restores access, rerun
+[CI on main](https://github.com/good2idnan/cloakix/actions/workflows/ci.yml?query=branch%3Amain).
 The [release checklist](#release-checks-and-phase-1-approval) tracks clean-install
 verification, hosted CI and review of API privacy behavior. Independent language
 review on fresh examples also remains open.
@@ -357,7 +356,7 @@ completed item to a reviewed change and its test or evaluation evidence.
 
 - [x] **R0** Review published code and the local working tree, packs, dependencies, model declarations, documentation, tests and workflow status. Record results above.
 - [ ] **R1** Review the pending masking and performance fixes independently of the demo changes. Verify CLI, API and SDK outputs on a clean checkout of the intended release. **S** · Requires maintainer review.
-- [ ] **R2** Restore hosted execution and record a green baseline for the current PR commit.
+- [ ] **R2** Restore hosted execution and record a passing CI run on `main`.
   - [x] Add the [offline API and model check](.github/workflows/release-checks.yml) for the two pinned checkpoints.
   - [x] Push Phase 4 and trigger the [PR workflow](https://github.com/good2idnan/cloakix/actions/runs/49989660666). The [job annotation](https://github.com/good2idnan/cloakix/actions/runs/49989660666/job/154089961203) reports an account billing lock. No job executed a step.
   - [x] Pin Node 24 versions of checkout and setup-python, disable persisted Git credentials and validate both workflow files with actionlint.
@@ -543,8 +542,7 @@ selection and country-specific identifier validation have independent checklists
   - [x] Audit dependencies and scan the local Docker image. Record [findings and scope](docs/phase-4-validation.md#release-checks).
   - [x] Add [document CI](.github/workflows/ci.yml) and a [manual offline model and image check](.github/workflows/release-checks.yml).
   - [x] Run all 12 workflow jobs locally from the pushed Git archives on Windows and Ubuntu 26.04. Core, document packaging and gateway checks passed.
-  - [x] Push the workflow and checklist follow-up and retrigger CI for commit 2795171. The [hosted run](https://github.com/good2idnan/cloakix/actions/runs/49995726264) again hit the account billing lock before any steps started.
-  - [x] Verify the rerun for commit 177c561. [Run 49996034161](https://github.com/good2idnan/cloakix/actions/runs/49996034161) ended with 12 failed or cancelled jobs and zero steps because the account billing lock remained active.
+  - [x] Recheck Phase 4 on 21 December and merge [PR #1](https://github.com/good2idnan/cloakix/pull/1) into `main`. The [merge commit](https://github.com/good2idnan/cloakix/commit/0afb0d35b9a9d1d851b6e611b4a815b8db4f7443) matches the locally tested tree.
   - [x] Trace all 48 Python advisories to the obsolete filelock and orjson dependency paths. The all-extras audit after the test client update found **0 matches in 125 packages**. The [review](docs/phase-4-security-review.md) lists the affected versions and upgrade guidance.
   - [x] Review the 197 Debian package matches and remove unused components from the API image. The [final scan](docs/phase-4-security-review.md#api-container) found **45 matches across 24 advisory IDs**, down from 98 IDs. No high or critical matches remain.
   - [x] Verify all native Python extensions and both pinned models in the [read-only offline API test](scripts/check_image.py). Confirm health checks, API-key enforcement and masking.

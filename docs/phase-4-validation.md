@@ -112,14 +112,27 @@ to exercise the installed package.
 
 ## Pull request checks
 
+On 21 December 2026, [PR #1](https://github.com/good2idnan/cloakix/pull/1)
+merged into `main` as `0afb0d3`. Its files matched the tested commit `0b4697f`.
+On Windows, 621 tests passed with the document and gateway extras. A separate
+offline model run passed 59 tests with one expected failure for the rare
+Arabic name يقين. Lint, formatting, type checks, JavaScript syntax and both
+offline package installs passed.
+
+GitHub reported an account billing lock on the
+[PR retry](https://github.com/good2idnan/cloakix/actions/runs/49996554447/attempts/2)
+and the [merge run](https://github.com/good2idnan/cloakix/actions/runs/50732430422).
+Neither run executed any workflow steps. Hosted verification remains open.
+
+### Earlier runs on 17 December
+
 GitHub created [run 49989660666](https://github.com/good2idnan/cloakix/actions/runs/49989660666)
 for [PR #1](https://github.com/good2idnan/cloakix/pull/1). The account billing
 lock prevented runner assignment. All jobs recorded zero executed steps.
 After updating the Node 24 actions and test client, GitHub created
 [run 49995726264](https://github.com/good2idnan/cloakix/actions/runs/49995726264)
 for commit `2795171`. Its job annotations again reported the billing lock,
-with zero job steps executed. The [current PR checks](https://github.com/good2idnan/cloakix/pull/1/checks)
-show the latest status. The next run,
+with zero job steps executed. The next run,
 [49996034161](https://github.com/good2idnan/cloakix/actions/runs/49996034161)
 for commit `177c561`, also stopped before any workflow steps ran. GitHub created
 12 failed or cancelled jobs, and the annotations again report the account
