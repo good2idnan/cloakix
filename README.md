@@ -91,10 +91,14 @@ cloakix file notes.docx masked.docx --ner
 cloakix batch incoming protected --ner
 ```
 
-The CSV command replaces every account value, scans the notes and keeps other columns unchanged.
-File commands use rules only unless you add `--ner`. Scanned PDFs also need
-[Tesseract](https://github.com/good2idnan/cloakix/blob/main/docs/documents.md#pdf-and-opt-in-ocr).
-Batch jobs keep original filenames. Review every output before sharing it.
+- Each command saves a new masked copy. It never changes the original or overwrites a file.
+- Batch copies keep the original filenames, which are not masked. Rename any file named after a
+  person.
+- The CSV command replaces every account value, scans the notes and keeps other columns unchanged.
+- File commands use rules only unless you add `--ner`. Scanned PDFs also need
+  [Tesseract](https://github.com/good2idnan/cloakix/blob/main/docs/documents.md#pdf-and-opt-in-ocr).
+
+Review every output before sharing it.
 
 **Local playground**
 
@@ -187,7 +191,7 @@ Without the models, names are found only after titles (`Dr.`, `الدكتور`),
 
 ## Performance
 
-Accuracy of version 0.3.0 on 750 synthetic Arabic, English and mixed comments:
+Accuracy of version 0.3.1 on 750 synthetic Arabic, English and mixed comments:
 
 | Measure | With AI models (`[ner]`) | Rules only |
 |---|---|---|

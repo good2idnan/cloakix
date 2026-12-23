@@ -68,7 +68,7 @@ def _cmd_mask(args: argparse.Namespace) -> int:
 def _cmd_file(args: argparse.Namespace) -> int:
     from dataclasses import asdict
 
-    from cloakix.documents import DocumentError, FilePolicy, mask_file
+    from cloakix.documents import EXTRAS_HINT, DocumentError, FilePolicy, mask_file
     from cloakix.gateway import Policy
     from cloakix.masker import Masker
 
@@ -90,9 +90,15 @@ def _cmd_file(args: argparse.Namespace) -> int:
             preserve_formatting=args.preserve_formatting,
         )
     except DocumentError as exc:
-        print(f"File masking failed ({exc})", file=sys.stderr)
+        missing = str(exc) in ("install_office", "install_pdf")
+        print(EXTRAS_HINT if missing else f"File masking failed ({exc})", file=sys.stderr)
         return 1
-    except (ValueError, ImportError):
+    except ImportError:
+        from cloakix.ner.transformers_ner import INSTALL_HINT
+
+        print(INSTALL_HINT, file=sys.stderr)
+        return 1
+    except ValueError:
         print("Invalid detector configuration", file=sys.stderr)
         return 1
     print(json.dumps(asdict(result)))
@@ -102,7 +108,7 @@ def _cmd_file(args: argparse.Namespace) -> int:
 def _cmd_batch(args: argparse.Namespace) -> int:
     from dataclasses import asdict
 
-    from cloakix.documents import DocumentError, FilePolicy
+    from cloakix.documents import EXTRAS_HINT, DocumentError, FilePolicy
     from cloakix.documents.batch import mask_directory
     from cloakix.gateway import Policy
     from cloakix.masker import Masker
@@ -145,6 +151,8 @@ def _cmd_batch(args: argparse.Namespace) -> int:
         print(f"Batch stopped ({reason})", file=sys.stderr)
         return 1
     print(json.dumps(asdict(result), sort_keys=True))
+    if result.failures.keys() & {"install_office", "install_pdf"}:
+        print(EXTRAS_HINT, file=sys.stderr)
     return int(bool(result.failures or result.cancelled))
 
 

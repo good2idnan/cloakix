@@ -4,11 +4,15 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.3.1] - 2026-12-23
 
 ### Changed
-- The README lists an install command for each feature, reports accuracy with
-  and without the AI models and keeps Arabic examples right-to-left on PyPI.
+- `cloakix file`, `cloakix batch` and the playground name the install command
+  when the Word, Excel or PDF packages are missing. `cloakix file --ner` does
+  the same for the model packages.
+- The README lists an install command for each feature, says where masked
+  copies are saved, reports accuracy with and without the AI models and keeps
+  Arabic examples right-to-left on PyPI.
 
 ## [0.3.0] - 2026-12-21
 

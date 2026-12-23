@@ -1,4 +1,5 @@
 import json
+import sys
 
 import pytest
 
@@ -28,6 +29,45 @@ def test_download_missing_ner(monkeypatch, capsys):
     assert main(["download-models"]) == 1
     err = capsys.readouterr().err
     assert "Python 3.11" in err and "cloakix[ner]" in err
+
+
+def test_file_missing_ner(tmp_path, monkeypatch, capsys):
+    from cloakix import masker
+
+    monkeypatch.setattr(masker.importlib.util, "find_spec", lambda _: None)
+    source, target = tmp_path / "notes.txt", tmp_path / "masked.txt"
+    source.write_text("Sara Ahmed joined", encoding="utf8")
+    assert main(["file", str(source), str(target), "--ner"]) == 1
+    assert "cloakix[ner]" in capsys.readouterr().err
+    assert not target.exists()
+
+
+@pytest.mark.parametrize(
+    ("name", "module"),
+    [
+        ("visits.xlsx", "office"),
+        ("notes.docx", "office"),
+        pytest.param(
+            "letter.pdf",
+            "pdf",
+            marks=pytest.mark.skipif(sys.version_info < (3, 11), reason="PDF needs Python 3.11"),
+        ),
+    ],
+)
+def test_missing_file_packages_name_the_install_command(
+    name, module, tmp_path, monkeypatch, capsys
+):
+    monkeypatch.setitem(sys.modules, f"cloakix.documents.{module}", None)
+    source, target = tmp_path / "in", tmp_path / "out"
+    source.mkdir()
+    (source / name).write_bytes(b"synthetic")
+    assert main(["file", str(source / name), str(tmp_path / name)]) == 1
+    assert 'pip install "cloakix[office,pdf]"' in capsys.readouterr().err
+    assert main(["batch", str(source), str(target), "--workers", "1"]) == 1
+    out, err = capsys.readouterr()
+    assert json.loads(out)["failures"] == {f"install_{module}": 1}
+    assert 'pip install "cloakix[office,pdf]"' in err
+    assert not (tmp_path / name).exists() and not list(target.iterdir())
 
 
 def test_serve_refuses_network_hosts_without_a_key(monkeypatch, capsys):

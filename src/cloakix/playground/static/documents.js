@@ -134,7 +134,7 @@ const errors = {
   unsupported_layout:"Unsupported layout", unsupported_object:"Unsupported embedded content",
   ocr_pack_missing:"Install the selected OCR pack", ocr_failed:"Could not read scan",
   font_required:"Install a font for this script", output_mismatch:"Output verification failed",
-  install_office:"Install the Office extra", install_pdf:"Install the PDF extra",
+  install_office:'Run pip install "cloakix[office,pdf]"', install_pdf:'Run pip install "cloakix[office,pdf]"',
   document_limit:"Document exceeds limits", busy:"Service busy. Retry in a moment.",
   unsupported_text:"Try keeping formatting", invalid_header:"Invalid CSV header"
 };
