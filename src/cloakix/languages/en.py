@@ -253,6 +253,23 @@ NON_NAME_PATTERNS = [
 
 # Words that end a lowercase name after a title.
 NAME_STOPWORDS = [*COMMON_WORDS, *NAME_LIKE_WORDS]
+# What a form asks for after "Patient" or "Doctor". Never a name: "Patient ID", "Nurse name".
+FORM_WORDS = """
+name names id ids status age address phone mobile telephone number numbers no file code gender sex
+date dob birth email nationality contact type group category history details data form insurance
+policy passport iqama mrn identification title initials unknown anonymous
+""".split()
+# Titles in mixed text, before a name in English letters: "الدكتور Ahmed".
+ARABIC_TITLES = """
+الدكتور الدكتورة دكتور دكتورة د. الطبيب الطبيبة الممرض الممرضة ممرض ممرضة الأستاذ الأستاذة السيد
+السيدة المهندس المهندسة
+""".split()
+# Short forms that follow these titles and are not names: "دكتور ENT", "الطبيب GP".
+ABBREVIATIONS = """
+AC ADHD BMI BP CBC CCU CEO CFO CPR CT DM DNA DVT ECG ED EEG EKG ENT ER GP GYN HIV HR ICU ID IPD IT
+IV IVF KSA LAB MD MRI MRN NICU OB OBGYN OK OPD OR OT PCR PDF PICU PT RN SMS TB TV UAE UK USA USG UTI
+VIP
+""".split()
 
 NER_MODEL = NerModelSpec(
     language="en",
@@ -339,8 +356,11 @@ def _recognizers() -> list[Recognizer]:
             STRONG_TITLES,
             stopwords=NAME_STOPWORDS,
             lowercase_titles=LOWERCASE_TITLES,
-            common_words=COMMON_WORDS,
+            common_words=[*COMMON_WORDS, *FORM_WORDS],
             english_words=ENGLISH_WORDS,
+            given_names=GIVEN_NAMES_EN,
+            arabic_titles=ARABIC_TITLES,
+            abbreviations=ABBREVIATIONS,
         )
     ]
 

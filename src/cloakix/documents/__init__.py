@@ -14,19 +14,15 @@ from typing import TextIO
 from cloakix.gateway import Policy
 from cloakix.masker import Masker
 
-from ._core import DocumentError, FilePolicy, FileResult, Run
+from ._core import REASONS, DocumentError, FilePolicy, FileResult, Run
 from .csv_io import write_csv
 from .json_io import write_json
 from .text import write_text
 
-__all__ = ["DocumentError", "FilePolicy", "FileResult", "mask_file"]
+__all__ = ["REASONS", "DocumentError", "FilePolicy", "FileResult", "mask_file"]
 _DEFAULT_FIELDS = FilePolicy()
 _BINARY = {".xlsx", ".docx", ".pdf"}
 FORMATS = {".txt", ".csv", ".json", ".jsonl"} | _BINARY
-# The CLI shows this for the reasons install_office and install_pdf.
-EXTRAS_HINT = 'Word, Excel and PDF files need extra packages. Run pip install "cloakix[office,pdf]"'
-
-
 OCR_LANGUAGES = ("eng", "ara", "urd", "hin", "fra", "deu", "spa")
 
 

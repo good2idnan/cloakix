@@ -1,36 +1,45 @@
-"""Strict, text-only PDF reconstruction. No source objects are copied."""
+"""Rebuild a PDF from its visible text. No source objects are copied."""
 
 from __future__ import annotations
 
 import logging
 import os
+import re
 import subprocess
 import sys
+import unicodedata
+from collections import Counter
+from collections.abc import Iterator
 from dataclasses import dataclass
 from io import BytesIO
 from pathlib import Path
-from threading import Lock
 from typing import Any
 
 import pypdfium2 as pdfium
 from pypdf import PdfReader
-from reportlab.pdfgen.canvas import Canvas
+
+from cloakix.normalize import fold
 
 from ._core import DocumentError, Run
-from .pdf_layout import Line, PageWriter
+from .pdf_layout import PageWriter, page_text
+from .pdf_text import LOCK, Box, Line, Page, Span, build_rows, direction, font_shapes, read_page
+from .pdf_values import mask_rows
 
 # pypdf and fpdf2 messages can quote raw document bytes, such as a malformed font map.
 # Keep them out of logs unless the application configured these loggers itself.
-for _name in ("pypdf", "fpdf"):
+for _name in ("pypdf", "fpdf", "fontTools"):
     if logging.getLogger(_name).level == logging.NOTSET:
         logging.getLogger(_name).setLevel(logging.CRITICAL)
 
-# Decompressed page drawing commands per document. Simple text pages use a few KB each.
-_CONTENT_LIMIT = 4 * 1024 * 1024
-
-# PDFium's native API must not be called concurrently from multiple threads.
-_LOCK = Lock()
-_TEXT_OPS = frozenset(b"q Q cm BT ET Tf TL Tm Td TD T* Tj TJ Tc Tw Tz Ts Tr rg RG g G k K".split())
+# Decompressed drawing commands, per page and per document. Text pages use a few KB each.
+_PAGE_LIMIT = 4 * 1024 * 1024
+_CONTENT_LIMIT = 32 * 1024 * 1024
+_PIXEL_LIMIT = 100_000_000  # per picture
+_SIDE_LIMIT = 1700  # points, A2 paper
+# Notes and links that are not part of the page itself. They are left out of the copy.
+_DROPPED = {"/Link", "/Popup", "/Text", "/Highlight", "/Underline", "/Squiggly", "/StrikeOut"}
+_PICTURE = "[PICTURE REMOVED]"
+_SAME_LOOK = str.maketrans("یکڪھہۃەۀۂ", "يككهههههه")
 
 
 @dataclass(frozen=True)
@@ -44,21 +53,20 @@ class PDFInventory:
 
 
 def _inventory(reader: PdfReader) -> PDFInventory:
-    if reader.is_encrypted or not 1 <= len(reader.pages) <= 50:
+    if reader.is_encrypted:
         raise DocumentError("unsupported_pdf")
+    if not 1 <= len(reader.pages) <= 50:
+        raise DocumentError("page_limit")
     root = reader.root_object
-    names = root.get("/Names", {})
-    names = names.get_object() if hasattr(names, "get_object") else names
+    names = _entry(root, "/Names")
     images = annotations = 0
     page: Any
     for page in reader.pages:
-        annotations += len(page["/Annots"]) if "/Annots" in page else 0
-        resources = _dictionary(page, "/Resources")
-        if "/XObject" in resources:
-            images += sum(
-                obj.get_object().get("/Subtype") == "/Image"
-                for obj in resources["/XObject"].values()
-            )
+        annotations += len(_entry(page, "/Annots"))
+        images += sum(
+            obj.get_object().get("/Subtype") == "/Image"
+            for obj in _entry(_entry(page, "/Resources"), "/XObject").values()
+        )
     return PDFInventory(
         len(reader.pages),
         len(reader.metadata or {}) + int("/Metadata" in root),
@@ -68,6 +76,32 @@ def _inventory(reader: PdfReader) -> PDFInventory:
         any(k in root for k in ("/AcroForm", "/OpenAction", "/AA", "/OCProperties"))
         or "/JavaScript" in names,
     )
+
+
+def _refuse(reader: PdfReader, info: PDFInventory) -> None:
+    """Stop at content that this module cannot read, with a reason the user can act on."""
+    if info.attachments or any("/AF" in page for page in reader.pages):
+        raise DocumentError("unsupported_object", "It has attached files. Remove them first.")
+    root = reader.root_object
+    opening = root.get("/OpenAction")
+    opening = opening.get_object() if opening is not None else None
+    script = isinstance(opening, dict) and opening.get("/S") in ("/JavaScript", "/Launch")
+    if script or "/AA" in root or "/JavaScript" in _entry(root, "/Names"):
+        raise DocumentError("unsupported_object", "It contains a script.")
+    flat = " Print it to a new PDF first."
+    form = _entry(root, "/AcroForm")
+    fields = [field.get_object() for field in form.get("/Fields", [])]
+    signed = all(field.get("/FT") == "/Sig" for field in fields)
+    if "/XFA" in form or not signed:
+        raise DocumentError("unsupported_object", "It has form fields." + flat)
+    page: Any
+    for page in reader.pages:
+        if "/AA" in page:
+            raise DocumentError("unsupported_object", "It contains a script.")
+        for note in _entry(page, "/Annots"):
+            kind = note.get_object().get("/Subtype")
+            if kind not in _DROPPED and not (kind == "/Widget" and fields):
+                raise DocumentError("unsupported_object", "It has added notes or stamps." + flat)
 
 
 def inspect_pdf(source: str | Path) -> PDFInventory:
@@ -84,7 +118,7 @@ def inspect_pdf(source: str | Path) -> PDFInventory:
         raise DocumentError("invalid_document") from None
 
 
-def _dictionary(source: Any, name: str) -> Any:
+def _entry(source: Any, name: str) -> Any:
     # pypdf resolves indirect references on indexing, unlike dict.get().
     if name in source:
         return source[name]
@@ -130,9 +164,9 @@ def installed_languages() -> list[str]:
     return [code for code in OCR_LANGUAGES if code in available]
 
 
-def _ocr(page: Any, language: str, layout: list[Line]) -> str:
+def _ocr(page: Any, language: str) -> list[list[Line]]:
     command = _tesseract()
-    with _LOCK:
+    with LOCK:
         bitmap = page.render(scale=3)
         raw = BytesIO()
         try:
@@ -162,180 +196,231 @@ def _ocr(page: Any, language: str, layout: list[Line]) -> str:
     except (OSError, subprocess.SubprocessError):
         raise DocumentError("ocr_failed") from None
     # Keep line geometry only. Rebuild each page without the original bitmap.
-    lines: dict[tuple[str, ...], list[str]] = {}
+    lines: dict[tuple[str, ...], Line] = {}
     for row in response.stdout.decode("utf-8").splitlines()[1:]:
         cols = row.split("\t", 11)
         if len(cols) != 12:
             raise DocumentError("ocr_failed")
         key = tuple(cols[1:5])
+        x, y, width, height = (int(n) / 3 for n in cols[6:10])
         if cols[0] == "4":
-            x, y, width, height = (int(n) / 3 for n in cols[6:10])
-            layout.append(Line(x, y + height, height, width=width))
-            lines[key] = []
+            lines[key] = Line(x, x + width, y + height, height, [Span("", y + height, height)])
         if cols[0] == "5":
             word = cols[-1].replace("\u200f", "").replace("\u200e", "").strip()
+            line = lines[key]
             if word:
-                lines[key].append(word)
-    if not lines or any(not words for words in lines.values()):
+                line.first = line.first or width
+                line.spans[0].text = f"{line.text} {word}".strip()
+    if not lines or not all(line.text for line in lines.values()):
         raise DocumentError("ocr_failed")
-    return "\n".join(" ".join(words) for words in lines.values())
+    for line in lines.values():
+        kinds = [direction(letter) for letter in line.text]
+        line.rtl = kinds.count("R") > kinds.count("L")
+    return [[line] for line in lines.values()]
 
 
-def _plain(page: Any, rendered: Any, ocr: str, layout: list[Line]) -> str:
-    if page.rotation or "/AA" in page or "/AF" in page:
-        raise DocumentError("unsupported_layout")
+def _content_size(page: Any) -> int:
+    """Measure the drawing commands of a page, counting shared parts each time they are used.
+
+    A few KB can expand to gigabytes, so this runs with pypdf's bounded decoder first.
+    """
+    sizes: dict[int, int] = {}
+
+    def measure(data: bytes, resources: Any, depth: int) -> int:
+        total = len(data)
+        objects = _entry(resources, "/XObject")
+        if not objects:
+            return total
+        used = Counter(re.findall(rb"/([^\s/<>\[\]()]+)\s+Do\b", data))
+        for name, item in objects.items():
+            item = item.get_object()
+            if item.get("/Subtype") == "/Image":
+                if int(item.get("/Width", 0)) * int(item.get("/Height", 0)) > _PIXEL_LIMIT:
+                    raise DocumentError("document_limit", "A picture in it is too large.")
+            elif item.get("/Subtype") == "/Form":
+                if depth > 8:
+                    raise DocumentError("document_limit")
+                if id(item) not in sizes:
+                    sizes[id(item)] = measure(
+                        item.get_data(), _entry(item, "/Resources"), depth + 1
+                    )
+                total += sizes[id(item)] * used.get(name[1:].encode(), 1)
+        return total
+
     content = page.get_contents()
-    if content is None:
-        raise DocumentError("unsupported_layout")
-    ops = content.operations
-    resources = _dictionary(page, "/Resources")
-    objects = _dictionary(resources, "/XObject")
-    with _LOCK:
-        width, height = rendered.get_size()
-        if not (0 < width <= 1200 and 0 < height <= 1200):
-            raise DocumentError("page_limit")
-    if objects:
-        if not ocr:
-            raise DocumentError("image_requires_ocr")
-        if (
-            len(objects) != 1
-            or next(iter(objects.values())).get_object().get("/Subtype") != "/Image"
-            or sum(op == b"Do" for _, op in ops) != 1
-            or any(
-                op not in {b"cm", b"q", b"Q", b"Do", b"BT", b"ET", b"Tf", b"TL"} for _, op in ops
-            )
-        ):
-            raise DocumentError("unsupported_layout")
-        return _ocr(rendered, ocr, layout)
-    origin = previous = None
-    for operands, op in ops:
-        if op not in _TEXT_OPS or (op == b"Tr" and operands[0] != 0):
-            raise DocumentError("unsupported_layout")
-        if op in (b"Tm", b"cm") and operands[:4] != [1, 0, 0, 1]:
-            raise DocumentError("unsupported_layout")
-        if op == b"cm" and operands[4:] != [0, 0]:
-            raise DocumentError("unsupported_layout")
-        if op == b"Tm":
-            x, y = operands[4:]
-            if origin is not None and (x != origin or y >= previous):
-                raise DocumentError("unsupported_layout")
-            origin, previous = x, y
-        if op in (b"Td", b"TD") and (operands[0] != 0 or operands[1] >= 0):
-            raise DocumentError("unsupported_layout")
-
-    def capture(value: str, cm: Any, tm: Any, font: Any, size: float) -> None:
-        if value.strip():
-            base = str((font or {}).get("/BaseFont", "")).lower()
-            style = ("B" if "bold" in base else "") + (
-                "I" if "italic" in base or "oblique" in base else ""
-            )
-            layout.append(Line(float(tm[4]), height - float(tm[5]), float(size), style))
-
-    text = page.extract_text(visitor_text=capture).strip()
-    # Require the second parser to agree on the extracted sequence.
-    if _read_page(rendered) != text.replace("\r\n", "\n"):
-        raise DocumentError("ambiguous_text")
-    return text
+    data = content.get_data() if content is not None else b""
+    return measure(data, _entry(page, "/Resources"), 0)
 
 
-def _read_page(page: Any) -> str:
-    with _LOCK:
-        layer = page.get_textpage()
+def _fonts(resources: Any, depth: int = 0) -> Iterator[Any]:
+    for font in _entry(resources, "/Font").values():
+        yield font.get_object()
+    for item in _entry(resources, "/XObject").values():
+        item = item.get_object()
+        if item.get("/Subtype") == "/Form" and depth < 8:
+            yield from _fonts(_entry(item, "/Resources"), depth + 1)
+
+
+def _shapes(page: Any, known: dict[int, set[str]]) -> set[str]:
+    found: set[str] = set()
+    for font in _fonts(_entry(page, "/Resources")):
+        stream: Any = _entry(font, "/ToUnicode")
+        if hasattr(stream, "get_data"):
+            if id(stream) not in known:
+                known[id(stream)] = font_shapes(stream.get_data())
+            found |= known[id(stream)]
+    return found
+
+
+def _letters(text: str) -> Counter[str]:
+    """Count letters. Some have several codes for one look, and fonts name any of them."""
+    text = fold(unicodedata.normalize("NFKC", text)).translate(_SAME_LOOK)
+    return Counter(
+        str(unicodedata.digit(ch)) if ch.isdigit() else ch for ch in text if ch.isalnum()
+    )
+
+
+def _covered(pictures: list[Box], size: tuple[float, float]) -> float:
+    """Estimate how much of the page is under a picture."""
+    points = [
+        (size[0] * (x + 0.5) / 20, size[1] * (y + 0.5) / 20) for x in range(20) for y in range(20)
+    ]
+    return sum(any(a <= x <= c and b <= y <= d for a, b, c, d in pictures) for x, y in points) / 400
+
+
+def _mark_pictures(page: Page, rows: list[list[Line]]) -> None:
+    """Say where a picture was left out, unless text is printed there."""
+    lines = [line for row in rows for line in row]
+    for left, top, right, bottom in page.pictures:
+        if right - left < 30 or bottom - top < 20:
+            continue  # an icon or a rule
+        width, y = 85.0, max(top + 12, 30)
+        x = min(max(left, 18), page.size[0] - width - 18)
+        free = all(
+            line.right < x or line.left > x + width or line.y < y - 12 or line.y - line.size > y + 6
+            for line in lines
+        )
+        if free and 12 <= y < page.size[1] - 4:
+            mark = Line(x, x + width, y, 8, [Span(_PICTURE, y, 8)])
+            lines.append(mark)
+            rows.append([mark])
+    rows.sort(key=lambda row: row[0].y)
+
+
+def _read(
+    page: Any, rendered: Any, ocr: str, known: dict[int, set[str]]
+) -> tuple[Page, list[list[Line]]]:
+    with LOCK:
+        size = rendered.get_size()
+    if not (0 < size[0] <= _SIDE_LIMIT and 0 < size[1] <= _SIDE_LIMIT):
+        raise DocumentError("page_limit", "A page is larger than A2 paper.")
+    found = read_page(rendered, _shapes(page, known))
+    # A scan can have a line of real text, such as the header of a fax.
+    scan = len(found.glyphs) < 100 and _covered(found.pictures, size) >= 0.5
+    if found.glyphs and not scan:
         try:
-            return str(layer.get_text_bounded()).replace("\r\n", "\n").strip()
-        finally:
-            layer.close()
-
-
-def _write(canvas: Canvas, text: str) -> None:
-    # Reflow on a fresh page. Refuse glyph substitution, clipping and overflow.
-    if not text.strip() or any(
-        c != "\n" and not (32 <= ord(c) <= 126 or 161 <= ord(c) <= 255) for c in text
-    ):
+            # Require the second reader to find the same letters.
+            if _letters(found.everything + found.doubled) != _letters(page.extract_text()):
+                raise DocumentError("ambiguous_text")
+            return found, build_rows(found)
+        except DocumentError as error:
+            if not ocr or str(error) == "document_limit":
+                raise
+    elif not found.glyphs and (found.blank or not (found.pictures or ocr)):
+        if found.blank:
+            return found, []
         raise DocumentError("unsupported_text")
-    lines = text.splitlines()
-    if len(lines) > 50 or any(canvas.stringWidth(s, "Helvetica", 11) > 528 for s in lines):
-        raise DocumentError("unsupported_layout")
-    canvas.setFont("Helvetica", 11)
-    for i, line in enumerate(lines):
-        canvas.drawString(42, 746 - i * 14, line)
-    canvas.showPage()
+    if not ocr:
+        raise DocumentError("image_requires_ocr")
+    found.pictures.clear()
+    return found, _ocr(rendered, _language(ocr))
+
+
+def _language(ocr: str) -> str:
+    packs = installed_languages()
+    if ocr not in packs:
+        _tesseract()  # says so when Tesseract itself is missing
+        raise DocumentError("ocr_pack_missing")
+    # Latin email addresses and IDs are common even on non-Latin pages.
+    return f"{ocr}+eng" if ocr != "eng" and "eng" in packs else ocr
 
 
 def convert_pdf(data: bytes, run: Run, *, ocr: str) -> bytes:
     reader = PdfReader(BytesIO(data), strict=True)
-    info = _inventory(reader)
-    if info.attachments or info.interactive or info.annotations:
-        raise DocumentError("unsupported_object")
-    if ocr and info.images:
-        packs = installed_languages()
-        if ocr not in packs:
-            raise DocumentError("ocr_pack_missing")
-        # Latin email addresses and IDs are common even on non-Latin pages.
-        if ocr != "eng" and "eng" in packs:
-            ocr += "+eng"
-    output = BytesIO()
-    canvas = Canvas(output, pagesize=(612, 792), invariant=1)
-    canvas.setAuthor("Cloakix")
-    expected = []
-    writer = (
-        PageWriter()
-        if run.preserve_formatting or ocr.split("+")[0] in ("ara", "urd", "hin")
-        else None
-    )
-    with _LOCK:
-        original = pdfium.PdfDocument(data)
+    _refuse(reader, _inventory(reader))
+    writer = PageWriter()
     budget = _CONTENT_LIMIT
+    known: dict[int, set[str]] = {}
+    expected = []
+    with LOCK:
+        original = pdfium.PdfDocument(data)
     try:
+        if len(original) != len(reader.pages):
+            raise DocumentError("ambiguous_text")
         for i, page in enumerate(reader.pages):
             run.check()
-            # Measure the drawing commands with pypdf's bounded decoder before PDFium loads
-            # the page. A few KB can expand to gigabytes, and pages can share one stream.
-            content = page.get_contents()
-            budget -= len(content.get_data()) if content is not None else 0
-            if budget < 0:
+            used = _content_size(page)
+            budget -= used
+            if budget < 0 or used > _PAGE_LIMIT:
                 raise DocumentError("document_limit")
-            with _LOCK:
+            with LOCK:
                 rendered = original[i]
             try:
-                layout: list[Line] = []
-                text = _plain(page, rendered, ocr, layout)
-                with _LOCK:
-                    size = rendered.get_size()
+                found, rows = _read(page, rendered, ocr, known)
             finally:
-                with _LOCK:
+                with LOCK:
                     rendered.close()
-            safe = run.apply(text)
-            if writer:
-                writer.add(safe, size, layout, run.preserve_formatting)
-            else:
-                _write(canvas, safe)
-            expected.append(safe)
+            for row in rows:
+                for line in row:
+                    for span in line.spans:
+                        span.text = writer.drawable(span.text)
+            writer.fit(rows)
+            before = page_text(rows)
+            mask_rows(rows, run)
+            if run.preview and before:
+                run.preview(before, page_text(rows))
             run.result.records += 1
+            run.result.scanned_fields += bool(before)
+            _mark_pictures(found, rows)
+            rows = [kept for row in rows if (kept := [line for line in row if line.text.strip()])]
+            if run.preserve_formatting:
+                pages = writer.add_page(found.size, rows)
+            else:
+                pages = writer.add_text(rows)
+            expected.append((pages, _letters(page_text(rows))))
+        if not any(letters for _, letters in expected):
+            raise DocumentError("unsupported_text")
     finally:
-        with _LOCK:
+        with LOCK:
             original.close()
-    if writer:
-        result = writer.finish()
-    else:
-        canvas.save()
-        result = output.getvalue()
-    with _LOCK:
+    result = writer.finish()
+    _verify(result, expected)
+    return result
+
+
+def _verify(result: bytes, expected: list[tuple[int, Counter[str]]]) -> None:
+    """Read the copy again. It must show exactly the masked text."""
+    with LOCK:
         check = pdfium.PdfDocument(result)
     try:
-        for i, value in enumerate(expected):
-            with _LOCK:
-                rendered = check[i]
-            try:
-                extracted = _read_page(rendered)
-                if not extracted or (not writer and extracted != value):
+        n = 0
+        for pages, letters in expected:
+            shown: Counter[str] = Counter()
+            for _ in range(pages):
+                with LOCK:
+                    page = check[n]
+                n += 1
+                try:
+                    found = read_page(page)
+                finally:
+                    with LOCK:
+                        page.close()
+                visible = _letters("".join(g.text for g in found.glyphs))
+                if visible != _letters(found.everything):
                     raise DocumentError("output_mismatch")
-                if writer:
-                    writer.verify(value, extracted)
-            finally:
-                with _LOCK:
-                    rendered.close()
+                shown += visible
+            if shown != letters:
+                raise DocumentError("output_mismatch")
     finally:
-        with _LOCK:
+        with LOCK:
             check.close()
-    return result

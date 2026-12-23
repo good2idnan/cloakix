@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from cloakix.api.gateway import _read, _watch_disconnect
 from cloakix.documents import (
     FORMATS,
+    REASONS,
     DocumentError,
     _convert,
     _ocr_language,
@@ -27,6 +28,12 @@ from .detection import Engine, Session, Settings
 
 _LIMIT = 16 * 1024 * 1024
 _PREVIEW = 12000
+
+
+def _refused(code: str, status: int = 422, message: str = "") -> JSONResponse:
+    """Answer with a stable code and a plain reason. Neither contains file content."""
+    message = message or REASONS.get(code, "The request was not accepted. Reload the page.")
+    return JSONResponse({"error": code, "message": message}, status_code=status)
 
 
 class _Output(BytesIO):
@@ -110,22 +117,22 @@ def register(app: FastAPI, engine: Engine) -> None:
             headers.get("origin") != "http://" + headers.get("host", "")
             or headers.get("sec-fetch-site", "same-origin") != "same-origin"
         ):
-            return JSONResponse({"error": "invalid_origin"}, status_code=403)
+            return _refused("invalid_origin", 403)
         if (
             headers.getlist("content-type") != ["application/octet-stream"]
             or "content-encoding" in headers
         ):
-            return JSONResponse({"error": "invalid_type"}, status_code=415)
+            return _refused("invalid_type", 415)
         kind = "." + headers.get("x-cloakix-format", "")
         layout = headers.get("x-cloakix-layout", "preserve")
         if kind not in FORMATS or layout not in ("preserve", "simple"):
-            return JSONResponse({"error": "unsupported_format"}, status_code=422)
+            return _refused("unsupported_format")
         try:
             settings = Settings.model_validate_json(headers.get("x-cloakix-settings", "{}"))
         except ValueError:
-            return JSONResponse({"error": "invalid_settings"}, status_code=422)
+            return _refused("invalid_settings")
         if slot.locked():
-            return JSONResponse({"error": "busy"}, status_code=429)
+            return _refused("busy", 429)
         try:
             ocr = _ocr_language(headers.get("x-cloakix-ocr") or False)
             if ocr and kind != ".pdf":
@@ -152,14 +159,10 @@ def register(app: FastAPI, engine: Engine) -> None:
                     watcher.cancel()
                     await asyncio.gather(watcher, return_exceptions=True)
         except GatewayError as exc:
-            return JSONResponse(
-                {"error": "document_limit" if exc.status == 413 else "model_unavailable"},
-                status_code=exc.status,
-            )
+            code = "document_limit" if exc.status == 413 else "model_unavailable"
+            return _refused(code, exc.status)
         except DocumentError as exc:
             code = str(exc)
-            return JSONResponse(
-                {"error": code}, status_code=403 if code == "policy_blocked" else 422
-            )
+            return _refused(code, 403 if code == "policy_blocked" else 422, exc.message)
         except Exception:
-            return JSONResponse({"error": "invalid_document"}, status_code=422)
+            return _refused("invalid_document")

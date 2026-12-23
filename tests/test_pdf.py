@@ -70,12 +70,13 @@ def test_two_page_rebuilt_and_rendered(tmp_path):
     assert pixels(dst.read_bytes()) == pixels(expected.getvalue())
 
 
-def test_pdf_rejects_attachments_and_complex_layouts(tmp_path):
+def test_pdf_allows_shapes_but_not_attachments(tmp_path):
     from cloakix.documents.pdf import inspect_pdf
 
     src, dst = sample(tmp_path, layout=True)
-    with pytest.raises(DocumentError, match="unsupported_layout"):
-        mask_file(src, dst)
+    mask_file(src, dst)
+    assert pdf.PdfReader(dst).pages[0].extract_text().strip() == "Email [REDACTED]"
+    dst.unlink()
     writer = pdf.PdfWriter(clone_from=src)
     writer.add_attachment("attachment", MARK.encode())
     second = tmp_path / "attached.pdf"
@@ -96,7 +97,7 @@ def test_scan_requires_opt_in(tmp_path):
     assert not dst.exists()
 
 
-def test_pdf_refuses_multiple_columns(tmp_path):
+def test_pdf_masks_every_column(tmp_path):
     from reportlab.pdfgen.canvas import Canvas
 
     src, dst = tmp_path / "columns.pdf", tmp_path / "output.pdf"
@@ -104,9 +105,9 @@ def test_pdf_refuses_multiple_columns(tmp_path):
     canvas.drawString(42, 746, "Left column")
     canvas.drawString(260, 746, MARK)
     canvas.save()
-    with pytest.raises(DocumentError, match="unsupported_layout"):
-        mask_file(src, dst)
-    assert not dst.exists()
+    mask_file(src, dst)
+    text = pdf.PdfReader(dst).pages[0].extract_text()
+    assert "Left column" in text and "[REDACTED]" in text and "nora" not in text
 
 
 @pytest.mark.skipif(
@@ -158,13 +159,15 @@ def test_language_scan_with_latin_email(tmp_path, lang, word):
     from reportlab.pdfgen.canvas import Canvas
 
     from cloakix.documents.pdf import installed_languages
-    from cloakix.documents.pdf_layout import Line, PageWriter
+    from cloakix.documents.pdf_layout import PageWriter
+    from cloakix.documents.pdf_text import Line, Span
 
     if not {lang, "eng"}.issubset(installed_languages()):
         pytest.skip("language packs not installed")
     page = PageWriter()
+    title = Line(40, 400, 70, 28, [Span(word, 70, 28)], rtl=lang in ("ara", "urd"))
     try:
-        page.add(word + "\n" + MARK, (540, 200), [Line(40, 70, 28), Line(40, 135, 24)], True)
+        page.add_page((540, 200), [[title], [Line(40, 400, 135, 24, [Span(MARK, 135, 24)])]])
     except DocumentError as error:
         if str(error) == "font_required":
             pytest.skip("script font missing")

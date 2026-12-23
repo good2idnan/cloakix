@@ -73,6 +73,9 @@ Examples:
     (`المتواجد`, `حاليا`, `ثلاث`, `شكوى`).
   - Relatives and job nouns (`ابني`, `زوجتي`, `موظف`, `المشرفة`) count only before a given
     name: `ابني فهد` is a name, `ابني حاليا` is not.
+  - Form labels count too: `Patient name: Sara Ali`, `اسم المريض: سارة`. In Word and PDF files
+    the label can be [in another cell or line](documents.md#names-in-forms-and-tables). A list of
+    everyday words keeps `Patient name: Unknown` unchanged.
   - Names joined by `و` or `او` (`رهف او غالية`), a given name before a department
     (`أسيل في قسم الأشعة`) and a sign-off at the end (`اخوكم من جدة …`) are found too.
   - Scores show the evidence: `0.85` for a known given name, `0.7` for a name that is also a

@@ -530,10 +530,12 @@ selection and country-specific identifier validation have independent checklists
 - [x] **D2** Add optional [Office value copies](src/cloakix/documents/office.py) for the supported XLSX and DOCX subset. [Round-trip tests](tests/test_office.py) reopen output and inspect ZIP parts.
   - [x] Scan hidden sheets. Replace formulas and cached results. Retain safe literal strings and remove links, comments, headers and source properties from workbooks.
   - [x] Join split Word runs, scan paragraphs, simple tables, headers, footers and inserted text. Discard deletions, comments and original metadata. Reject embedded media and unsupported layouts.
+  - [x] Rebuild Word files with several sections, page numbers, merged and nested tables, text boxes and notes. Leave out pictures. [Tests](tests/test_word.py) use hand-made packages.
 - [x] **D3** Add [text-only PDF reconstruction](src/cloakix/documents/pdf.py) for simple Latin text pages. Inventory metadata, attachments and image objects. [Reopen, extract and compare rendered pixels](tests/test_pdf.py). Refuse annotations, attachments and unsupported layouts.
   - [x] Keep scans disabled by default. Test opt-in local Tesseract English OCR on a single-image page and visually inspect the reconstructed output.
   - [x] Exercise English, Arabic, Urdu, Hindi, French, German and Spanish OCR on synthetic scans mixed with Latin email addresses. Combine the selected pack with English when installed.
-  - [ ] Evaluate OCR accuracy on independently reviewed scans, including Roman Urdu. Complex and mixed page layouts remain unsupported.
+  - [x] Read PDFs saved from Word and browsers by what is visible on the page, with tables, columns, Arabic text and two-language forms. [Tests](tests/test_pdf_pages.py) cover wrapped values, hidden text and refusals.
+  - [ ] Evaluate OCR accuracy on independently reviewed scans, including Roman Urdu. Sideways text and PDF form fields remain unsupported.
 - [x] **D4** Complete bounded batch execution and deployment guidance.
   - [x] Add single-file cancellation, atomic publication and aggregate counts without input text or paths.
   - [x] [Bounded directory jobs](src/cloakix/documents/batch.py) and CLI with per-worker backpressure, bounded I/O retries, cancellation and aggregate counts. [Tests](tests/test_document_batch.py) verify partial success and no overwrite.

@@ -74,6 +74,25 @@ pack to each non-English run allowed all seven fixtures to mask it. Rendered
 Arabic, Urdu and Hindi outputs were inspected. This small check does not
 measure general OCR accuracy or detection recall. See [formatting limits](documents.md#formatting).
 
+## Word and PDF files from real programs
+
+On 23 December 2026, version 0.3.2 was tested on 55 Word files and 69 PDFs
+that Microsoft Word, Edge and Chrome had saved. The text was made up. The files had
+letters, forms and lists in English and Arabic, with headers, footnotes,
+columns, merged cells, wrapped values and pictures. Each file ran with and
+without formatting and with and without the AI models.
+
+- All Word files and 67 PDFs were masked. The two PDFs with sideways text were
+  refused on purpose.
+- With the AI models none of the test names, numbers or addresses stayed. With
+  rules only, plain names without a title or label stayed.
+- The AI models also masked a few ordinary cells, such as `BMI` and `Panadol`.
+- Two decorative Arabic fonts, Aldhabi and Urdu Typesetting, were refused.
+  Twelve common fonts worked.
+
+These files are not in the repository because Word stores the author's name in
+them. The tests build their own files.
+
 ## Data flow
 
 ```mermaid
@@ -162,8 +181,8 @@ The file and playground rows are subsets of the full suite. Optional
 tests skip when a required library or OCR executable is missing. For the
 wheel check, prepare a local package cache with the Office, PDF, API and
 test dependencies. In a new virtual environment install the local wheel
-with those extras, `httpx2` and `pytest` using `uv pip install --offline`.
-Run `python -I -m pytest -q tests/test_documents.py tests/test_document_batch.py tests/test_office.py tests/test_pdf.py tests/test_playground.py`
+with those extras, `httpx2`, `reportlab` and `pytest` using `uv pip install --offline`.
+Run `python -I -m pytest -q tests/test_documents.py tests/test_document_batch.py tests/test_office.py tests/test_word.py tests/test_pdf.py tests/test_pdf_pages.py tests/test_playground.py`
 to exercise the installed package.
 
 ## Pull request checks
@@ -258,7 +277,9 @@ The shared multilingual model is a separate opt-in download.
 |---|---|---|
 | [openpyxl](https://openpyxl.readthedocs.io/en/stable/tutorial.html), python-docx | 3.1.5, 1.2.0 | MIT |
 | defusedxml, lxml | 0.7.1, 6.2.1 | PSFL, BSD-3-Clause |
-| [pypdf](https://pypdf.readthedocs.io/en/stable/user/extract-text.html), ReportLab | 7.4.0, 5.1.3 | BSD-3-Clause, BSD |
+| [pypdf](https://pypdf.readthedocs.io/en/stable/user/extract-text.html) | 7.4.2 | BSD-3-Clause |
+| [fpdf2](https://py-pdf.github.io/fpdf2/), fontTools | 2.9.0, 4.69.1 | LGPL-3.0-only, MIT |
+| uharfbuzz | 0.57.0 | Apache-2.0 |
 | [pypdfium2](https://pypdfium2.readthedocs.io/en/stable/python_api.html) | 5.15.2 | BSD-3-Clause, Apache-2.0 and bundled dependency notices |
 | Pillow | 13.0.0 | MIT-CMU |
 

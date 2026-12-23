@@ -112,7 +112,7 @@ def test_document_limits_and_no_error_echo(client, monkeypatch, caplog):
     ]:
         r = client.post("/api/document", headers={**HEADERS, **override}, content=private)
         assert r.status_code == status
-        assert not r.content or set(r.json()) == {"error"}
+        assert not r.content or (set(r.json()) == {"error", "message"} and r.json()["message"])
         assert "private-example" not in r.text + caplog.text
     monkeypatch.setattr(documents, "_LIMIT", 10)
     assert client.post("/api/document", headers=HEADERS, content=private).status_code == 413
@@ -230,7 +230,8 @@ def test_local_model_failure_is_not_a_rules_fallback(client, monkeypatch):
         client.post("/api/mask", json={"text": "private-example", **options}),
         submit_document(client, b"private-example", **options),
     ]:
-        assert response.status_code == 503 and response.json() == {"error": "model_unavailable"}
+        assert response.status_code == 503 and response.json()["error"] == "model_unavailable"
+        assert "private-example" not in response.text
     assert attempts == [True, True]
     assert client.get("/api/detection").json()["models"]["en"]["state"] == "failed"
     assert (

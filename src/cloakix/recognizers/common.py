@@ -27,6 +27,12 @@ ID_TOKEN = (
 )
 
 
+def not_a_date(value: str) -> bool:
+    """A date after "appointment" or "file number" is still a date."""
+    numeric = re.fullmatch(r"[0-9]{1,2}[/\-][0-9]{1,2}[/\-](?:13|14|19|20)[0-9]{2}", value)
+    return not (numeric and _numeric_date_valid(value))
+
+
 def email() -> Recognizer:
     return PatternRecognizer(
         "email",
@@ -133,6 +139,8 @@ def reference_number() -> Recognizer:
         "reference_number",
         "REFERENCE_NUMBER",
         [Pattern(ID_TOKEN, 0.15)],
+        validator=not_a_date,
+        validated_score=0.15,
         context_key="REFERENCE",
         context_boost=0.55,
     )

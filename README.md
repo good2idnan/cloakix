@@ -59,12 +59,12 @@ Add your own identifiers with [custom packs](https://github.com/good2idnan/cloak
 |---|---|
 | `pip install cloakix` | Rules only, no dependencies. Masks text, TXT, CSV and JSON |
 | `pip install "cloakix[ner]"` | **Recommended.** Adds local AI models that find names without titles |
-| `pip install "cloakix[office,pdf]"` | Adds Word, Excel and simple text-only PDF files |
+| `pip install "cloakix[office,pdf]"` | Adds Word, Excel and PDF files |
 | `pip install "cloakix[api]"` | Adds the REST API and the local playground |
 
-Rules find names mainly after titles such as `Dr.` or `الدكتور`. The AI models and PDF files need
-Python 3.11+. Everything else runs on 3.10+. Combine extras in one command, for example
-`pip install "cloakix[ner,office,pdf]"`.
+Rules find names mainly after titles such as `Dr.` or `الدكتور` and form labels such as
+`Patient name:`. The AI models and PDF files need Python 3.11+. Everything else runs on 3.10+.
+Combine extras in one command, for example `pip install "cloakix[ner,office,pdf]"`.
 
 ```python
 from cloakix import Masker
@@ -88,6 +88,7 @@ stops with an error if they cannot load, instead of continuing with rules only.
 pip install "cloakix[ner,office,pdf]"   # adds AI models, Word, Excel and PDF
 cloakix file visits.csv masked.csv --redact account --scan notes
 cloakix file notes.docx masked.docx --ner
+cloakix file letter.pdf masked.pdf --ner --preserve-formatting
 cloakix batch incoming protected --ner
 ```
 
@@ -95,6 +96,8 @@ cloakix batch incoming protected --ner
 - Batch copies keep the original filenames, which are not masked. Rename any file named after a
   person.
 - The CSV command replaces every account value, scans the notes and keeps other columns unchanged.
+- `--preserve-formatting` keeps the layout of Word, Excel and PDF files. Pictures are left out.
+- A file that cannot be copied safely is refused with a reason, never partly masked.
 - File commands use rules only unless you add `--ner`. Scanned PDFs also need
   [Tesseract](https://github.com/good2idnan/cloakix/blob/main/docs/documents.md#pdf-and-opt-in-ocr).
 
@@ -185,13 +188,14 @@ which no pattern can describe.
 | [BERT-base NER](https://huggingface.co/dslim/bert-base-NER) | English names and places | MIT |
 | [DistilBERT multilingual NER](https://huggingface.co/Davlan/distilbert-base-multilingual-cased-ner-hrl) | Names in the six opt-in languages | AFL-3.0 |
 
-Without the models, names are found only after titles (`Dr.`, `الدكتور`), introductions
-(`my name is`), relatives and staff (`ابني`, `موظف`) and in sign-offs.
+Without the models, names are found only after titles (`Dr.`, `الدكتور`), form labels
+(`Patient name:`, `اسم المريض:`), introductions (`my name is`), relatives and staff (`ابني`,
+`موظف`) and in sign-offs.
 [How it works →](https://github.com/good2idnan/cloakix/blob/main/docs/how-it-works.md)
 
 ## Performance
 
-Accuracy of version 0.3.1 on 750 synthetic Arabic, English and mixed comments:
+Accuracy of version 0.3.2 on 750 synthetic Arabic, English and mixed comments:
 
 | Measure | With AI models (`[ner]`) | Rules only |
 |---|---|---|
@@ -233,9 +237,10 @@ a person is *pseudonymized*, not anonymized, under GDPR, Saudi PDPL and similar 
 
 - The six extra languages, the Pakistan pack, file masking and the gateway are experimental.
   Test them on your own data first.
-- PDF support covers simple, single-column text PDFs. Many others, including browser exports,
-  are refused rather than partly masked. OCR can misread identifiers.
-- A value split across lines or by extra spaces, such as a wrapped email address, may be missed.
+- PDFs with form fields, stamps, passwords, attachments or sideways text are refused, and so are
+  Excel files with pictures, charts or saved printer settings. OCR can misread identifiers.
+- In text files a value split across lines or by extra spaces, such as a wrapped email address,
+  may be missed.
 
 ## Contributing
 

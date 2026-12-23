@@ -63,7 +63,7 @@ progress::-webkit-progress-value {background:#208160}
 #rows button:enabled:hover {background:#f0f0fa}
 #rows b {font-size:11px;letter-spacing:.6px;text-align:center;min-width:52px;padding:4px;background:#eeeefa;color:#5041bc;border-radius:5px}
 #rows bdi {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#rows span {margin-left:auto;text-align:right;font-size:13px}
+#rows span {margin-left:auto;text-align:right;font-size:13px;max-width:62%}
 .ready {color:#12644f}
 .failed,#file-error {color:#a7323d}
 #file-error:empty {display:none}

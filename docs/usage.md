@@ -19,7 +19,7 @@ pip install -e ".[ner,api]"
 | `ner` | PyTorch and Transformers for Arabic and English (~870 MB total) and an opt-in shared model (~539 MB) |
 | `api` | REST API and local playground (FastAPI, Uvicorn) |
 | `office` | Excel and Word files (openpyxl, python-docx, defusedxml) |
-| `pdf` | Text-only PDF copies (pypdf, PDFium, ReportLab, Pillow, fpdf2, HarfBuzz) |
+| `pdf` | Text-only PDF copies (pypdf, PDFium, Pillow, fpdf2, HarfBuzz) |
 
 ## Mask text
 

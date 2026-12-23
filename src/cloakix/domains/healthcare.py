@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from cloakix.packs import DomainPack
 from cloakix.recognizers.base import Pattern, PatternRecognizer, Recognizer
-from cloakix.recognizers.common import ID_TOKEN
+from cloakix.recognizers.common import ID_TOKEN, not_a_date
 
 CONTEXT = {
     "ur": {
@@ -132,6 +132,8 @@ def _recognizers() -> list[Recognizer]:
             "mrn",
             "MRN",
             [Pattern(ID_TOKEN, 0.15)],
+            validator=not_a_date,
+            validated_score=0.15,
             context_key="MRN",
             context_boost=0.6,
         ),
@@ -139,6 +141,8 @@ def _recognizers() -> list[Recognizer]:
             "insurance_number",
             "INSURANCE_NUMBER",
             [Pattern(ID_TOKEN, 0.15)],
+            validator=not_a_date,
+            validated_score=0.15,
             context_key="INSURANCE",
             context_boost=0.55,
         ),

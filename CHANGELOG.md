@@ -4,6 +4,34 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/).
 
+## [0.3.2] - 2026-12-23
+
+### Added
+- PDFs saved from Word or a browser now work, with tables, columns, headers,
+  Arabic text and two-language forms. Values that continue on the next line
+  are masked on both lines. Text that cannot be seen is left out and pictures
+  become `[PICTURE REMOVED]`. See [what works](docs/documents.md#pdf-and-opt-in-ocr).
+- Word files keep headers and footers, page numbers, several sections, merged
+  and nested tables, text boxes, footnotes and endnotes.
+- More names on forms are found without the AI models: after labels in two
+  languages, after a label in the other language (`Patient name: سارة علي`)
+  and after `الاسم:`. In Word and PDF files the label can also stand beside
+  the name, above it or on top of its column.
+- A refused file comes with a plain reason in the playground, on the command
+  line and in `DocumentError.message`. The fixed error codes are unchanged.
+
+### Fixed
+- A date after words such as `appointment`, `file number` or `رقم الملف` is
+  labelled as a date, not as a record or reference number.
+- Form labels such as `Patient Name` stay readable, and `Patient Name: Unknown`
+  is no longer masked.
+- A family name such as `فاروق` or `فايز` after a labelled first name is masked
+  with it.
+
+### Changed
+- PDF pages up to A2 are accepted.
+- The `pdf` extra needs pypdf 7 and no longer installs ReportLab.
+
 ## [0.3.1] - 2026-12-23
 
 ### Changed

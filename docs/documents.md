@@ -33,8 +33,9 @@ Select a row to compare the original and masked text. Previews show up to
 12,000 characters per side. Office previews show scanned values, with generic
 labels for formulas and fields. Scan previews show what OCR recognized.
 Review the complete downloads against the originals. Unsupported files and
-blocked credentials yield no download. Retry failures separately or choose
-**Download ZIP** for successful copies only. Output names such as
+blocked credentials yield no download. Their rows say why, for example
+*It has form fields. Print it to a new PDF first.* Retry failures separately
+or choose **Download ZIP** for successful copies only. Output names such as
 `masked-01.docx` follow the order files were added.
 
 The browser accepts up to 20 files, 16 MiB each and 48 MiB total. Each
@@ -52,14 +53,17 @@ Python. Cloakix rebuilds the output from masked data.
 
 - TXT retains line endings. CSV retains quoting and line endings. JSON and
   JSONL retain whitespace and number spelling when scanning without selectors.
-- Word keeps standard headings, common alignment, emphasis, size and direct
-  RGB text colors. A replacement takes the style of its first character.
-  Simple tables get a grid. Custom styles and exact pagination can change.
+- Word keeps page sizes, margins, standard headings, common alignment,
+  emphasis, size, direct RGB text colors and column widths. A replacement
+  takes the style of its first character. Tables get a grid. Custom styles,
+  list bullets and numbers and exact pagination can change.
 - Excel keeps column widths, row heights, basic font styles, solid RGB fills,
   alignment and built-in number formats. Custom format literals are excluded.
-- Simple PDFs keep page dimensions and supported line positions, sizes,
-  bold and italic styles. Lines may shrink or reflow. OCR estimates line boxes.
-  No original bitmap, font program, or graphic is copied from the source.
+- PDF keeps the page size and the position, size, bold and italic style of
+  each piece of text. Text is black and uses other fonts, so it can look
+  narrower or smaller. OCR estimates line boxes. Pictures, colors, table
+  borders and original fonts are left out. Without this option a PDF copy is
+  plain text in reading order.
 
 ## Choose the fields
 
@@ -111,6 +115,15 @@ JSON is read as a single document capped at 4,194,304 characters. Scanned
 strings are limited to 65,536 characters and selector depth to 64. A leading
 UTF-8 byte order mark is preserved.
 
+## Names in forms and tables
+
+Rules find a name after a label such as `Patient name:`, `Doctor:` or
+`اسم المريض:`. In Word and PDF files the label can also stand beside the name,
+above it or at the top of its column. A plain `Name` or `الاسم` heads a column
+of people only next to personal columns such as phone or age. The label itself
+stays readable. Other plain names need `--ner`. Excel and CSV cells are read
+one by one, so a column title does not help there.
+
 ## Excel and Word
 
 Install `pip install "cloakix[office]"`. Use `.xlsx` and `.docx`
@@ -128,23 +141,48 @@ Check both the masking and the information lost in conversion.
 | Format | What the copy contains | What changes |
 |---|---|---|
 | XLSX | Scanned cell values on visible, hidden and very hidden sheets. Sheet visibility is retained. | Sheets become `Sheet1`, `Sheet2` and so on. Formulas, cached results and errors become redactions. Hyperlinks, comments, printed headers and footers, properties and styling are dropped. Previously hidden rows or columns can become visible. |
-| DOCX | One section of paragraphs, rectangular tables and plain header/footer text. Text split across runs is joined before masking. | Insertions become ordinary text. Deleted revisions and table rows, comments, direct hidden runs and original properties are dropped. Text hidden by a style is kept and becomes visible. Field paragraphs are replaced in full. Multiple sections, nested or merged tables and fields spanning paragraphs are unsupported. |
+| DOCX | All sections with their headers and footers, paragraphs, tables with merged or nested cells, text boxes, footnotes and endnotes. Page numbers keep counting. Text split across runs is joined before masking. | Text boxes follow the paragraph that holds them. Notes move to the end. Pictures and charts become `[PICTURE REMOVED]`. Insertions become ordinary text. Form and mail merge values become redactions. Deleted revisions and table rows, comments, direct hidden runs, link addresses and original properties are dropped. Text hidden by a style is kept and becomes visible. |
+
+Files with a password are refused. So are Word files that import the text of
+another file and workbooks with pictures, charts, macros or saved printer
+settings.
 
 Do not rely on styles or visibility to hide values. Check the contents of
 every sheet and table. Scanning does not join adjacent cells or paragraphs.
 The Office and PDF readers accept up to 16 MiB each and reject field
 selectors. Office archives are limited to 1,024 parts, 8 MiB per part and
-32 MiB expanded, using stored or deflated parts only. Workbooks allow up to
-64 sheets, 100,000 cells across the used sheet ranges and 67 million
-characters of cell text, counting repeated text each time. Sheet rows must
-be stored in order. Word tables allow up to 5,000 cells each. These
-limits do not bound the total memory of third-party parsers.
+32 MiB expanded, using stored or deflated parts only. Pictures in Word files
+do not count. Workbooks allow up to 64 sheets, 100,000 cells across the used
+sheet ranges and 67 million characters of cell text, counting repeated text
+each time. Sheet rows must be stored in order. Word files allow up to 5,000
+cells per table and 100,000 in total. These limits do not bound the total
+memory of third-party parsers.
 
 ## PDF and opt-in OCR
 
-Use Python 3.11+ and `pip install "cloakix[pdf]"`. Digital PDFs must
-have simple, upright, single-column text with consistent extraction. For
-scans, install Tesseract separately and add the required
+Use Python 3.11+ and `pip install "cloakix[pdf]"`. PDFs saved from Word or
+a browser work, including tables, columns, headers, Arabic text and forms
+in two languages. Each page is read as it looks:
+
+- A value that continues on the next line, such as a long email address, is
+  masked on both lines.
+- Text that cannot be seen, such as white text or text under a box, is left out.
+- Pictures become `[PICTURE REMOVED]` where there is room. Drawings, links,
+  highlights, original fonts and metadata are left out.
+- A second reader must find the same letters. The copy is also read again
+  before it is saved and must show exactly the masked text.
+
+A file that cannot be copied safely is refused with a reason:
+
+| The PDF has | What to do |
+|---|---|
+| Form fields, added notes or stamps | Print it to a new PDF |
+| A password, attached files or a script | Save a copy without them |
+| Sideways, slanted or mirrored text | Turn the page upright first |
+| Overlapping text, or digital text in Hindi or Urdu Nastaliq style | Use OCR and compare the result |
+| More than 50 pages, or pages larger than A2 | Split it or print it smaller |
+
+For scans, install Tesseract separately and add the required
 [language packs](https://github.com/tesseract-ocr/tessdata_fast).
 Cloakix runs the program named by `CLOAKIX_TESSERACT` (an absolute path),
 otherwise the first `tesseract` in an absolute `PATH` folder, then the
@@ -169,9 +207,11 @@ rules. Include `ur` in CLI `--languages` for Roman Urdu. The SDK accepts
 `ocr="ara"` and other listed codes. Configure the SDK detection policy
 separately. CLI `--ocr-language` adds the corresponding language to detection.
 For Arabic, Urdu and Hindi, provide fonts that support the script. Cloakix
-looks for Arial and Nirmala UI on Windows or Noto and DejaVu on Linux.
-Set `CLOAKIX_FONT_ARABIC`, `CLOAKIX_FONT_HINDI` or `CLOAKIX_FONT_LATIN`
-to trusted local font paths to override these choices.
+looks for Arial, Nirmala UI and Segoe UI Symbol on Windows or Noto and DejaVu
+on Linux. Set `CLOAKIX_FONT_ARABIC`, `CLOAKIX_FONT_HINDI`,
+`CLOAKIX_FONT_LATIN` or `CLOAKIX_FONT_SYMBOLS` to trusted local font paths to
+override these choices or on other systems. A letter without a font stops the
+file. A symbol without one becomes `•`.
 
 ```shell
 cloakix file letter.pdf protected.pdf
@@ -188,24 +228,16 @@ print(info.pages, info.metadata_fields, info.annotations, info.attachments, info
 ```
 
 The inventory describes top-level structures and page resources. It is
-not a complete forensic analysis. The reader compares extracted digital text
-with PDFium, masks the text and writes a **new text-only PDF**. It extracts
-the output again to check the text. Shaping can change extraction order
-in Arabic, Urdu and Hindi. For those pages the check covers nonempty text,
-glyph availability and redaction counts. Review the rendered pages.
-Source objects, graphics,
-original fonts and metadata are discarded. Unsupported glyphs, inconsistent
-extraction, attachments, annotations, forms and complex layouts can stop
-the conversion. Limits include 50 pages, 1,200 points per input dimension,
-4 MiB of decompressed page content per file and 50 lines per page. The simple Latin writer uses up to 528 points per
-line in 11-point Helvetica.
+not a complete forensic analysis. The result is always a **new text-only
+PDF**. No source object is copied. Decompressed page content is limited to
+4 MiB per page and 32 MiB per file. Review the rendered pages.
 
-Scans are rejected by default. Use `--ocr` for English or `--ocr-language`
-to select a pack for simple single-image pages. The timeout is 45 seconds
-per page. The output omits the original image. OCR may misread a character
-and leave an identifier undetected. Compare every page against its original
-and review the full transcript before sharing. Mixed text/image layouts
-are unsupported.
+Scans are refused by default. Use `--ocr` for English or `--ocr-language`
+to select a pack. A file can mix scanned and digital pages. OCR reads only
+the pages that need it, with a timeout of 45 seconds each. The output omits
+the original image. OCR may misread a character and leave an identifier
+undetected. Compare every page against its original and review the full
+transcript before sharing.
 
 ## Directory jobs
 
@@ -267,9 +299,10 @@ even if it has no recognizable identifier. A note containing
 triggers the national ID rule, the entire output is withheld.
 
 The SDK accepts a `threading.Event` as `cancel=`. It checks for cancellation
-between records, before scans and before publication. A `DocumentError`
-carries a fixed reason such as `missing_selector`, `policy_blocked` or
-`output_exists`. Use a private destination directory. A temporary file in
+between records, before scans and before publication. The text of a
+`DocumentError` is a fixed code such as `missing_selector`, `policy_blocked`
+or `output_exists`. Its `message` says in plain words what to change. Neither
+contains text from the file. Use a private destination directory. A temporary file in
 that directory holds the processed contents until completion. Normal failures
 remove it. Abrupt process termination may leave a temporary file. Publication
 uses a non-overwriting rename on Windows and a hard link on POSIX.
@@ -277,7 +310,7 @@ uses a non-overwriting rename on Windows and a hard link on POSIX.
 ## Reproduce the checks
 
 ```shell
-python -m pytest -q tests/test_documents.py tests/test_document_batch.py tests/test_office.py tests/test_pdf.py
+python -m pytest -q tests/test_documents.py tests/test_document_batch.py tests/test_office.py tests/test_word.py tests/test_pdf.py tests/test_pdf_pages.py tests/test_form_labels.py
 python -m benchmarks.document_memory
 ```
 

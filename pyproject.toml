@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "cloakix"
-version = "0.3.1"
+version = "0.3.2"
 description = "Detect and mask personal identifiers (PII/PHI) in multilingual text."
 readme = "README.md"
 license = "Apache-2.0"
@@ -56,8 +56,7 @@ frameworks = [
 office = ["defusedxml>=0.7.1", "openpyxl>=3.1.5,<4", "python-docx>=1.2,<2"]
 # Pillow 13 requires Python 3.11. Keep older interpreters on the core formats.
 pdf = [
-  "pypdf>=6.1,<8; python_version >= '3.11'",
-  "reportlab>=4,<6; python_version >= '3.11'",
+  "pypdf>=7,<8; python_version >= '3.11'",
   "pypdfium2>=5,<6; python_version >= '3.11'",
   "pillow>=13; python_version >= '3.11'",
   "fpdf2>=2.9,<3; python_version >= '3.11'",
@@ -71,6 +70,8 @@ dev = [
   # Provider adapters use httpx. Starlette's TestClient now uses httpx2.
   "httpx>=0.27",
   "httpx2>=2,<3",
+  # Draws the sample PDFs in the tests.
+  "reportlab>=4,<6; python_version >= '3.11'",
   "ruff>=0.6",
   "mypy>=1.10",
 ]

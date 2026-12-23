@@ -128,17 +128,6 @@ drop.ondragover = e => {e.preventDefault(); if (!active) drop.classList.add("dra
 drop.ondragleave = () => drop.classList.remove("drag");
 drop.ondrop = e => {e.preventDefault(); drop.classList.remove("drag"); enqueue(e.dataTransfer.files);};
 
-const errors = {
-  model_unavailable:"AI model unavailable", scan_failed:"Detection failed",
-  policy_blocked:"Blocked by credential policy", image_requires_ocr:"Choose an OCR language for scans",
-  unsupported_layout:"Unsupported layout", unsupported_object:"Unsupported embedded content",
-  ocr_pack_missing:"Install the selected OCR pack", ocr_failed:"Could not read scan",
-  font_required:"Install a font for this script", output_mismatch:"Output verification failed",
-  install_office:'Run pip install "cloakix[office,pdf]"', install_pdf:'Run pip install "cloakix[office,pdf]"',
-  document_limit:"Document exceeds limits", busy:"Service busy. Retry in a moment.",
-  unsupported_text:"Try keeping formatting", invalid_header:"Invalid CSV header"
-};
-
 async function runBatch() {
   if (active || !configured()) return;
   const options = JSON.stringify(settings());
@@ -163,7 +152,7 @@ async function runBatch() {
         signal:batch.signal, cache:"no-store"});
       const data = await response.json();
       if (active !== batch) return;
-      if (!response.ok) item.error = errors[data.error] || "Cannot process this file";
+      if (!response.ok) item.error = data.message || "Cannot process this file";
       else {
         const bytes = Uint8Array.from(atob(data.content), c => c.charCodeAt(0));
         if (size + bytes.length > 64*limit) item.error = "Output limit. Run in a smaller batch.";

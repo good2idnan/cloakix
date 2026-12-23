@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 
+from cloakix.languages.en import FORM_WORDS
 from cloakix.packs import LanguagePack
 from cloakix.recognizers.base import AnalysisInput, Detection, Recognizer
 
@@ -18,7 +19,8 @@ class LatinNameRecognizer(Recognizer):
         self.name = f"{code}_introduction"
         self.cue = re.compile(rf"(?<!\w)(?:{cues})(?:[.]?[ \t]*[:：][ \t]*|[.]?[ \t]+)", re.I)
         self.particles = frozenset(particles.split())
-        self.stopwords = frozenset(stopwords.split())
+        # These rules also see English forms, where "Patient" is the same word: "Patient ID".
+        self.stopwords = frozenset([*stopwords.split(), *FORM_WORDS])
 
     def analyze(self, data: AnalysisInput) -> list[Detection]:
         result = []

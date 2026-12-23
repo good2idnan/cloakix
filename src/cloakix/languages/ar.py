@@ -502,6 +502,13 @@ MORE_VERB_STOPWORDS = """
 رجل امرأة حق بعمل يعمل تعمل الطواريء طواريء التهاب التهابات يحتاج تحتاج لما سئ سيئ سيء سيئة
 """.split()
 
+# What a comment says about the name on a form: "اسم المريض مكتوب غلط", "الاسم: مجهول".
+RECORD_STOPWORDS = """
+مكتوب مكتوبة مجهول مجهولة مطلوب مطلوبة مفقود مفقودة ناقص ناقصة خاطئ خاطئة مسجل مسجلة مدون مدونة
+مختلف مختلفة مكرر مكررة مشطوب مشطوبة محذوف محذوفة مذكور مذكورة فارغ فارغة مخفي مخفية ممسوح مدرج
+مطبوع مكسور معدل صحيح صحيحة
+""".split()
+
 NAME_STOPWORDS = [
     *STOPWORDS,
     *VERB_STOPWORDS,
@@ -511,6 +518,7 @@ NAME_STOPWORDS = [
     *SPECIALTY_STOPWORDS,
     *NATIONALITY_STOPWORDS,
     *MORE_VERB_STOPWORDS,
+    *RECORD_STOPWORDS,
 ]
 
 # Stop words the NER model's person spans are trimmed of ("الدكتور علي ممتاز": the model tags

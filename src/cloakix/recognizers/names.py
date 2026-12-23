@@ -17,12 +17,54 @@ from cloakix.recognizers.base import AnalysisInput, Detection, Recognizer
 _AR_LETTERS = "ء-يٮ-ۓەۺ-ۼ"
 _AR_WORD = re.compile(f"[{_AR_LETTERS}]+")
 _SPACES = re.compile(r"[ \t]+")
+_AR_NEXT_WORD = re.compile(f"[ \t]([{_AR_LETTERS}]+)")
+_AR_NEXT_LABEL = re.compile(f"(?:[ \t]+[{_AR_LETTERS}]+){{1,3}}[ \t]*[:：]")
+_AFTER_COLON = re.compile(r"[:：][ \t]*\Z")
 
 # Particles that are part of Arabic names (folded spelling): bin, bint, abu, umm, abd, al.
 AR_NAME_CONNECTORS = frozenset(["بن", "بنت", "ابن", "ابو", "ابا", "ام", "عبد", "ال"])
 # Connectors that may start a name after a weak title: "المريض ابو فهد", "المريض عبد الله".
 # "بنت", "ابن" and "ام" are left out: "المريضة بنت صغيرة", "المريض ابن 70 سنة".
 _AR_WEAK_TITLE_CONNECTORS = frozenset(["ابو", "عبد"])
+
+
+# Labels for a name on a form, on folded text. A name in either script can follow them:
+# "Patient name: خالد الحربي", "الاسم: John Smith".
+_WHO = (
+    "patient|doctor|physician|surgeon|consultant|nurse|employee|staff|guardian|parent|mother|father"
+    "|child|baby|husband|wife|spouse|visitor|customer|client|member|beneficiary|insured|sponsor"
+    "|companion|contact|emergency contact"
+)
+_WHO_AR = (
+    "المريض|المريضه|الطبيب|الطبيبه|الدكتور|الدكتوره|الجراح|الاستشاري|الاستشاريه|الممرض|الممرضه"
+    "|الموظف|الموظفه|المراجع|المراجعه|العميل|المستفيد|المستفيده|المرافق|المرافقه|الاب|الام|الزوج"
+    "|الزوجه|الطفل|الطفله|المولود|ولي الامر|المومن عليه|المؤمن عليه|الكفيل|صاحب البطاقه"
+)
+_LABEL = (
+    rf"(?:(?:{_WHO}|full|first|middle|last|family|given)(?:['’]?s)?[ \t]+name|surname"
+    rf"|name[ \t]+of[ \t]+(?:the[ \t]+)?(?:{_WHO})"
+    rf"|اسم[ \t]+(?:{_WHO_AR}|العائله)"
+    r"|الاسم[ \t]+(?:الكامل|الثلاثي|الرباعي|الاول|الاخير|كاملا|ثلاثي|رباعي))"
+)
+_BOUNDARY = rf"(?<![{_AR_LETTERS}a-z])"
+_NAME_LABEL = re.compile(
+    rf"{_BOUNDARY}(?:(?:{_LABEL}|name|الاسم)[ \t]*[:：][ \t]*|{_LABEL}[ \t]+)"
+    r"(?=\S)(?!name|اسم|الاسم)"
+)
+_NEVER_NAMES = frozenset(["dr", "doctor", "mr", "mrs", "ms", "miss", "mx", "prof", "professor"])
+# The same people without "name". Only a word that can be a name counts after them.
+_ROLE = r"dr|doctor|prof|professor|nurse|mr|mrs|ms|miss|eng|engineer|physician|surgeon|consultant"
+_ROLE_BEFORE_ARABIC = re.compile(rf"{_BOUNDARY}(?:{_ROLE})(?![a-z])[ \t]*[.:]?[ \t]*:?[ \t]*")
+_LABEL_CELL = re.compile(
+    rf"(?:{_LABEL}|name|الاسم|patient|المريض|المريضه|{_ROLE}|(?:{_WHO_AR}))"
+    r"(?:[ \t]*[(/|\-–\n]?[ \t]*(?:"
+    rf"{_LABEL}|name|الاسم|patient|المريض|المريضه|{_ROLE}|(?:{_WHO_AR}))\)?)?[ \t]*[:：]?"
+)
+
+
+def is_name_label(text: str) -> bool:
+    """Is a table cell or a line only a label for a person, such as "Patient name / الاسم"?"""
+    return len(text) <= 80 and _LABEL_CELL.fullmatch(fold(text.strip())) is not None
 
 
 def arabic_prefix_variants(title: str) -> set[str]:
@@ -296,9 +338,11 @@ class ArabicTitleNameRecognizer(Recognizer):
         self, data: AnalysisInput, pos: int, mode: str = "title"
     ) -> tuple[int, int, float] | None:
         """The name starting after ``pos``. ``mode`` is the kind of trigger before it:
-        "title", "strong", "weak", "coordinated" (after "و"/"او") or "signature"."""
+        "title", "strong", "label" (on a form), "weak", "coordinated" (after "و"/"او") or
+        "signature"."""
         text = data.folded  # same offsets as data.text: fold() keeps the length
-        strong = mode == "strong"
+        start = pos
+        strong = mode in ("strong", "label")
         words: list[tuple[int, int, str]] = []
         skipped = 0
         prev_connector = False
@@ -330,11 +374,13 @@ class ArabicTitleNameRecognizer(Recognizer):
                 if word.startswith("لل") and not known:
                     break  # "لل…" (for the …) never starts a name: "الدكتور للكشف", "للاسف"
                 if not (known or word in AR_NAME_CONNECTORS) and not (
-                    self._plausible_name(word, strict=mode not in ("signature", "strong"))
+                    self._plausible_name(word, strict=mode not in ("signature", "strong", "label"))
                 ):
                     break  # "الدكتور بحجة", "الممرضة اخبرتني", "كان الطبيب مستعجل"
             elif not prev_connector and not (
                 self._continues_name(word)
+                # After "الاسم:" a family name without "ال" follows more often than a verb.
+                or (mode == "label" and self._plausible_name(word))
                 # A signature must close the text, so any name-like word may continue it.
                 or (mode == "signature" and self._plausible_name(word, strict=False))
             ):
@@ -358,7 +404,29 @@ class ArabicTitleNameRecognizer(Recognizer):
             score = max(score, self.strong_score)
         elif mode == "signature" and score == self.score:
             score = self.signature_score
-        return words[0][0], words[-1][1], score
+        end = words[-1][1]
+        colon = _AFTER_COLON.search(text, max(0, start - 4), start)
+        if mode == "label" or (colon and first in self.known_names):
+            end = self._end_of_value(data, end, self.max_words - len(words))
+        return words[0][0], end, score
+
+    def _end_of_value(self, data: AnalysisInput, end: int, room: int) -> int:
+        """On a form, name-like words that close the value belong to the name:
+        "الطبيب: عمر فاروق", but not "الطبيب: عمر يشرح بهدوء"."""
+        text, stop = data.folded, end
+        while m := _AR_NEXT_WORD.match(text, stop):
+            word = m.group(1)
+            if (
+                word in self.title_words
+                or self._stops_name(word, data.text[m.start(1) : m.end()], False)
+                or not (self._continues_name(word) or self._plausible_name(word, strict=False))
+            ):
+                return stop if _AR_NEXT_LABEL.match(text, stop) else end
+            if room == 0:
+                return end
+            stop = m.end()
+            room -= 1
+        return stop
 
     def _with_coordination(
         self, data: AnalysisInput, span: tuple[int, int, float]
@@ -426,6 +494,16 @@ class ArabicTitleNameRecognizer(Recognizer):
                 span = self._name_after(data, m.end(), mode)
                 if span:
                     spans.extend(self._with_coordination(data, span))
+        for m in _NAME_LABEL.finditer(data.folded):
+            sure = m.group().rstrip().endswith((":", "："))
+            span = self._name_after(data, m.end(), "label" if sure else "title")
+            if span:
+                spans.append(span)
+        for m in _ROLE_BEFORE_ARABIC.finditer(data.folded):
+            illness = data.text.startswith("MS", m.start())  # "مريض MS متعب"
+            span = None if illness else self._name_after(data, m.end())
+            if span:
+                spans.append(span)
         for span in [*self._signatures(data), *self._departments(data)]:
             spans.extend(self._with_coordination(data, span))
         return [Detection("PERSON", s, e, score, self.name) for s, e, score in spans]
@@ -483,9 +561,25 @@ class EnglishTitleNameRecognizer(Recognizer):
         lowercase_score: float = 0.6,
         common_words: Iterable[str] = (),
         english_words: Iterable[str] = (),
+        given_names: Iterable[str] = (),
+        arabic_titles: Iterable[str] = (),
+        abbreviations: Iterable[str] = (),
     ) -> None:
         titles, strong_titles = list(titles), list(strong_titles)
         self.english_words = frozenset(english_words)
+        self.given_names = frozenset(w.lower() for w in given_names)
+        self.abbreviations = frozenset(abbreviations)
+        arabic = _alternatives(
+            v for t in arabic_titles for v in arabic_prefix_variants(fold(t).rstrip("./"))
+        )
+        self._arabic_title_re = (
+            re.compile(
+                rf"(?<![{_AR_LETTERS}])(?:{arabic})(?![{_AR_LETTERS}])"
+                r"[ \t]*[./:]?[ \t]*(?=[a-z0-9])"
+            )
+            if arabic
+            else None
+        )
         name = rf"{_EN_NAME_WORD}(?:[ \t]+(?:{_EN_CONNECTOR}[ \t\-]+)?{_EN_NAME_WORD}){{0,3}}"
         self._patterns = []
         for group, sc in ((titles, score), (strong_titles, strong_score)):
@@ -499,16 +593,22 @@ class EnglishTitleNameRecognizer(Recognizer):
             w.lower() for t in [*titles, *strong_titles] for w in t.split()
         )
         self.lowercase_score = lowercase_score
+        self.strong_score = strong_score
         self._lowercase_re = _title_regex(lowercase_titles)
 
     def _cut_at_common_word(self, text: str, start: int, end: int) -> tuple[int, int] | None:
         """The part of a capitalised name before its first common word (none if it starts
-        with one). A word right after a connector stays: "Abd Allah"."""
+        with one) or before the next title on a form: "Omar Saeed Doctor: Sara Ali". A word
+        right after a connector stays: "Abd Allah"."""
         name_end = None
         prev_connector = False
         for tm in _EN_TOKEN.finditer(text, start, end):
             low = tm.group().lower()
             if not prev_connector and _en_word_in(tm.group(), self.common_words):
+                break
+            if name_end is None and low in _NEVER_NAMES:
+                break  # "Name: Dr. Sara Ahmed": the name comes after its own title
+            if name_end is not None and low in self.title_words and text.startswith(":", tm.end()):
                 break
             prev_connector = low in EN_NAME_CONNECTORS
             if not prev_connector:
@@ -533,6 +633,7 @@ class EnglishTitleNameRecognizer(Recognizer):
             everyday_word = tm.group().islower() and _en_word_in(low, self.english_words)
             if not connector and (
                 _en_word_in(low, self.stopwords)
+                or _en_word_in(low, self.common_words)
                 or low in self.title_words
                 or len(low) < 2
                 or everyday_word
@@ -544,6 +645,18 @@ class EnglishTitleNameRecognizer(Recognizer):
             words.pop()
         return (words[0][0], words[-1][1]) if words else None
 
+    def _labelled_name(self, text: str, pos: int, sure: bool) -> tuple[int, int] | None:
+        """A name in any case. Unless ``sure``, not a short form or only everyday words."""
+        span = self._any_case_name_after(text, pos)
+        if span is None or sure:
+            return span
+        if text[slice(*span)] in self.abbreviations:
+            return None
+        words = [m.group().lower().strip("'-") for m in _EN_TOKEN.finditer(text, *span)]
+        if all(word in self.english_words and word not in self.given_names for word in words):
+            return None
+        return span
+
     def analyze(self, data: AnalysisInput) -> list[Detection]:
         out = []
         for regex, score in self._patterns:
@@ -551,6 +664,16 @@ class EnglishTitleNameRecognizer(Recognizer):
                 span = self._cut_at_common_word(data.text, m.start("name"), m.end("name"))
                 if span:
                     out.append(Detection("PERSON", *span, score, self.name))
+        for m in _NAME_LABEL.finditer(data.folded):
+            sure = m.group().rstrip().endswith((":", "："))
+            span = self._labelled_name(data.text, m.end(), sure)
+            if span:
+                out.append(Detection("PERSON", *span, self.strong_score, self.name))
+        if self._arabic_title_re is not None:
+            for m in self._arabic_title_re.finditer(data.folded):
+                span = self._labelled_name(data.text, m.end(), False)
+                if span:
+                    out.append(Detection("PERSON", *span, self.lowercase_score, self.name))
         if self._lowercase_re is not None:
             # Lowercase English title rules can interpret Roman Urdu adjectives
             # as a person, e.g. "doctor bohat achay hain".

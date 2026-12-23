@@ -103,7 +103,7 @@ def test_word_split_runs_changes_comments_headers_and_tables(tmp_path):
     assert not out.comments
 
 
-def test_word_does_not_expose_a_multi_paragraph_field(tmp_path):
+def test_word_hides_a_field_that_was_never_completed(tmp_path):
     from docx.oxml import OxmlElement
     from docx.oxml.ns import qn
 
@@ -115,21 +115,29 @@ def test_word_does_not_expose_a_multi_paragraph_field(tmp_path):
         doc.add_paragraph().add_run()._r.append(field)
         if kind == "begin":
             doc.add_paragraph("private cached value")
+    doc.add_paragraph("shown")
     doc.save(src)
-    with pytest.raises(DocumentError, match="unsupported_layout"):
-        mask_file(src, dst)
-    assert not dst.exists()
+    mask_file(src, dst)
+    assert [p.text for p in word.Document(dst).paragraphs if p.text] == ["shown"]
+    with ZipFile(dst) as archive:
+        assert b"private cached value" not in archive.read("word/document.xml")
 
 
 @pytest.mark.parametrize(
-    "extension,part", [("xlsx", "xl/vbaProject.bin"), ("docx", "word/media/picture.png")]
+    "extension,part,reason,words",
+    [
+        ("xlsx", "xl/vbaProject.bin", "unsupported_object", "macros"),
+        ("xlsx", "xl/charts/chart1.xml", "unsupported_object", "charts"),
+        ("docx", "word/media/picture.png", "invalid_document", "damaged"),
+    ],
 )
-def test_office_refuses_embedded_content(tmp_path, extension, part):
+def test_office_refuses_embedded_content(tmp_path, extension, part, reason, words):
     src, dst = tmp_path / ("in." + extension), tmp_path / ("out." + extension)
     with ZipFile(src, "w") as package:
         package.writestr(part, MARK)
-    with pytest.raises(DocumentError, match="unsupported_object"):
+    with pytest.raises(DocumentError, match=reason) as error:
         mask_file(src, dst)
+    assert words in error.value.message
     assert not dst.exists() and not list(tmp_path.glob(".cloakix-*"))
 
 
@@ -281,9 +289,9 @@ def test_repeated_excel_strings_are_scanned_once(tmp_path, monkeypatch):
     calls = []
     scan = Run._replace
 
-    def counting(self, text, action):
+    def counting(self, text, *args):
         calls.append(text)
-        return scan(self, text, action)
+        return scan(self, text, *args)
 
     monkeypatch.setattr(Run, "_replace", counting)
     result = mask_file(src, dst)

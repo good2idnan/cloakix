@@ -68,7 +68,7 @@ def _cmd_mask(args: argparse.Namespace) -> int:
 def _cmd_file(args: argparse.Namespace) -> int:
     from dataclasses import asdict
 
-    from cloakix.documents import EXTRAS_HINT, DocumentError, FilePolicy, mask_file
+    from cloakix.documents import DocumentError, FilePolicy, mask_file
     from cloakix.gateway import Policy
     from cloakix.masker import Masker
 
@@ -90,8 +90,7 @@ def _cmd_file(args: argparse.Namespace) -> int:
             preserve_formatting=args.preserve_formatting,
         )
     except DocumentError as exc:
-        missing = str(exc) in ("install_office", "install_pdf")
-        print(EXTRAS_HINT if missing else f"File masking failed ({exc})", file=sys.stderr)
+        print(f"File masking failed. {exc.message} ({exc})", file=sys.stderr)
         return 1
     except ImportError:
         from cloakix.ner.transformers_ner import INSTALL_HINT
@@ -108,7 +107,7 @@ def _cmd_file(args: argparse.Namespace) -> int:
 def _cmd_batch(args: argparse.Namespace) -> int:
     from dataclasses import asdict
 
-    from cloakix.documents import EXTRAS_HINT, DocumentError, FilePolicy
+    from cloakix.documents import REASONS, DocumentError, FilePolicy
     from cloakix.documents.batch import mask_directory
     from cloakix.gateway import Policy
     from cloakix.masker import Masker
@@ -146,13 +145,15 @@ def _cmd_batch(args: argparse.Namespace) -> int:
 
         print(INSTALL_HINT, file=sys.stderr)
         return 1
-    except (ValueError, OSError) as exc:
-        reason = str(exc) if isinstance(exc, DocumentError) else "invalid_configuration"
-        print(f"Batch stopped ({reason})", file=sys.stderr)
+    except DocumentError as exc:
+        print(f"Batch stopped. {exc.message} ({exc})", file=sys.stderr)
+        return 1
+    except (ValueError, OSError):
+        print("Batch stopped. Invalid detector configuration", file=sys.stderr)
         return 1
     print(json.dumps(asdict(result), sort_keys=True))
-    if result.failures.keys() & {"install_office", "install_pdf"}:
-        print(EXTRAS_HINT, file=sys.stderr)
+    for reason in result.failures:
+        print(f"{reason}: {REASONS.get(reason, 'The file cannot be processed.')}", file=sys.stderr)
     return int(bool(result.failures or result.cancelled))
 
 
