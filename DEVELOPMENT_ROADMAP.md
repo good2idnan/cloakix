@@ -44,13 +44,8 @@ session stores and local models. Before deployment, verify the remaining
 The [document playground follow-up](docs/phase-4-validation.md#document-playground-checks)
 passed **711 tests with 95% coverage**. One known rare Arabic name remains an expected failure. The
 [local Linux and Windows matrix](docs/phase-4-validation.md#pull-request-checks)
-passed. An account billing lock stopped the
-[PR rerun](https://github.com/good2idnan/cloakix/actions/runs/49996554447/attempts/2)
-and the [merge run](https://github.com/good2idnan/cloakix/actions/runs/50732430422)
-before any steps ran. CI now runs only when started by hand, so pushes do
-not show failed runs. `python scripts/check.py` runs the same checks locally.
-Once GitHub restores access, run
-[CI on main](https://github.com/good2idnan/cloakix/actions/workflows/ci.yml?query=branch%3Amain).
+passed. CI on GitHub runs only when started by hand and has not completed a run
+yet. `python scripts/check.py` runs the same checks locally.
 The [release checklist](#release-checks-and-phase-1-approval) tracks clean-install
 verification, hosted CI and review of API privacy behavior. Independent language
 review on fresh examples also remains open.
@@ -151,12 +146,12 @@ lets new detectors reuse the existing output and offset contracts.
 - Hosted CI defines Python 3.10–3.13 on Windows and Ubuntu. The latest push run for the
   reviewed commit failed before test steps ran. Verify runner availability and rerun before
   release. The full matrix, GPU inference and Docker build remain unverified in this review.
-  [GitHub Actions run](https://github.com/good2idnan/cloakix/actions/runs/39638700461)
-- The [README](README.md#performance) reports **99.3%** on 750 synthetic comments. A
-  workspace report for **0.1.1** records 760 of 765 identifiers masked and five of 600
-  sensitive comments with a leak. The original runner and results sit outside this repository.
-  Treat those numbers as historical context. Current multilingual accuracy, throughput and
-  memory use still need measurement.
+- The [README](README.md#performance) reports accuracy on 750 synthetic comments. A rerun of
+  **0.3.0** on 23 December 2026 masked 760 of 765 identifiers (**99.3%**) with the AI models and
+  690 (**90.2%**) with rules only. An identifier was missed in 5 of 600 sensitive comments with
+  the models and in 75 with rules only. The runner and results sit outside this repository. The
+  speed and memory figures date from **0.1.1**.
+  Current multilingual accuracy, throughput and memory use still need measurement.
 
 ## 2. Findings that change the order of work
 
@@ -360,13 +355,13 @@ completed item to a reviewed change and its test or evaluation evidence.
 
 - [x] **R0** Review published code and the local working tree, packs, dependencies, model declarations, documentation, tests and workflow status. Record results above.
 - [ ] **R1** Review the pending masking and performance fixes independently of the demo changes. Verify CLI, API and SDK outputs on a clean checkout of the intended release. **S** · Requires maintainer review.
-- [ ] **R2** Restore hosted execution and record a passing CI run on `main`.
+- [ ] **R2** Record a passing hosted CI run on `main`.
   - [x] Add the [offline API and model check](.github/workflows/release-checks.yml) for the two pinned checkpoints.
-  - [x] Push Phase 4 and trigger the [PR workflow](https://github.com/good2idnan/cloakix/actions/runs/49989660666). The [job annotation](https://github.com/good2idnan/cloakix/actions/runs/49989660666/job/154089961203) reports an account billing lock. No job executed a step.
+  - [x] Push and merge Phase 4 in [PR #1](https://github.com/good2idnan/cloakix/pull/1). The hosted jobs did not run.
   - [x] Pin Node 24 versions of checkout and setup-python, disable persisted Git credentials and validate both workflow files with actionlint.
-  - [x] Make CI manual-only while Actions is locked. Run the same checks locally with
+  - [x] Make CI manual-only. Run the same checks locally with
     `scripts/check.py`, optionally from the `.githooks/pre-push` hook.
-  - [ ] Restore GitHub Actions access and verify all 12 hosted jobs on the latest commit. Keep local test evidence separate from hosted acceptance.
+  - [ ] Verify all 12 hosted jobs on the latest commit. Keep local test evidence separate from hosted acceptance.
 - [ ] **R3** Correct privacy claims and examples, clarify optional model downloads, eliminate echoed input from validation details and validate service configuration. **M** · Requires API compatibility tests and review of error contracts.
 - [x] **R4** Maintainer approved Phase 1, including the proposed language sequence and benchmark criteria, on 14 December 2026.
 

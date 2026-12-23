@@ -175,24 +175,10 @@ offline model run passed 59 tests with one expected failure for the rare
 Arabic name يقين. Lint, formatting, type checks, JavaScript syntax and both
 offline package installs passed.
 
-GitHub reported an account billing lock on the
-[PR retry](https://github.com/good2idnan/cloakix/actions/runs/49996554447/attempts/2)
-and the [merge run](https://github.com/good2idnan/cloakix/actions/runs/50732430422).
-Neither run executed any workflow steps. Hosted verification remains open.
+The hosted CI jobs have not run these checks yet, so hosted verification
+remains open.
 
-### Earlier runs on 17 December
-
-GitHub created [run 49989660666](https://github.com/good2idnan/cloakix/actions/runs/49989660666)
-for [PR #1](https://github.com/good2idnan/cloakix/pull/1). The account billing
-lock prevented runner assignment. All jobs recorded zero executed steps.
-After updating the Node 24 actions and test client, GitHub created
-[run 49995726264](https://github.com/good2idnan/cloakix/actions/runs/49995726264)
-for commit `2795171`. Its job annotations again reported the billing lock,
-with zero job steps executed. The next run,
-[49996034161](https://github.com/good2idnan/cloakix/actions/runs/49996034161)
-for commit `177c561`, also stopped before any workflow steps ran. GitHub created
-12 failed or cancelled jobs, and the annotations again report the account
-billing lock.
+### Local workflow runs on 17 December
 
 After pinning Node 24 actions and installing Starlette's recommended test
 client, all 12 jobs passed locally from the pushed workflow commit `e204153`.
@@ -206,8 +192,7 @@ FastAPI OpenTelemetry deprecation warning.
 
 These local runs exercise the workflow commands and Windows or Linux behavior.
 They cannot verify GitHub's runner provisioning, permissions or execution of
-the pinned actions themselves. The hosted billing lock is still the only
-blocker to confirming GitHub Actions status.
+the pinned actions themselves.
 
 Both workflow files passed actionlint. The workflows pin checkout and
 setup-python versions that use Node 24 following [GitHub's Node 20 retirement](https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/).

@@ -44,8 +44,8 @@ Add your own identifiers with [custom packs](https://github.com/good2idnan/cloak
 
 - **Arabic-first.** Arabic-Indic digits (`٠٥٥…`), hidden Unicode characters, diacritics,
   attached prefixes (`للدكتور`, `ورقم`) and Arabic and English in one sentence.
-- **Validated formats.** National IDs, phones and IBANs are checked with check digits or
-  structure rules, not just matched with a pattern.
+- **Validated formats.** Phones, IBANs, payment cards and most national IDs are checked with
+  check digits or structure rules, not just matched with a pattern.
 - **Context-aware.** Numbers with no fixed format, such as file, order or account numbers, are
   found from nearby words like `MRN`, `رقم الملف` or `حساب`.
 - **Runs locally.** The rules have no dependencies and work offline. Optional AI models run on
@@ -55,11 +55,16 @@ Add your own identifiers with [custom packs](https://github.com/good2idnan/cloak
 
 ## Quick start
 
-```bash
-pip install "cloakix[ner]"   # rules + local AI models for names (Python 3.11+)
-```
+| Install | What you get |
+|---|---|
+| `pip install cloakix` | Rules only, no dependencies. Masks text, TXT, CSV and JSON |
+| `pip install "cloakix[ner]"` | **Recommended.** Adds local AI models that find names without titles |
+| `pip install "cloakix[office,pdf]"` | Adds Word, Excel and simple text-only PDF files |
+| `pip install "cloakix[api]"` | Adds the REST API and the local playground |
 
-`pip install cloakix` installs the rules alone, with no dependencies (Python 3.10+).
+Rules find names mainly after titles such as `Dr.` or `الدكتور`. The AI models and PDF files need
+Python 3.11+. Everything else runs on 3.10+. Combine extras in one command, for example
+`pip install "cloakix[ner,office,pdf]"`.
 
 ```python
 from cloakix import Masker
@@ -74,22 +79,22 @@ masker.mask("میرا نام علی خان ہے۔ موبائل 0300 1234567").te
 # 'میرا نام <PERSON_1> ہے۔ موبائل <PHONE_1>'
 ```
 
-The models download on first use. `Masker(ner=True)` stops with an error if they cannot load,
-instead of continuing with rules only.
+This example uses `cloakix[ner]`. The models (~870 MB) download on first use. `Masker(ner=True)`
+stops with an error if they cannot load, instead of continuing with rules only.
 
 **Files and folders** (experimental)
 
 ```bash
+pip install "cloakix[ner,office,pdf]"   # adds AI models, Word, Excel and PDF
 cloakix file visits.csv masked.csv --redact account --scan notes
 cloakix file notes.docx masked.docx --ner
 cloakix batch incoming protected --ner
 ```
 
 The CSV command replaces every account value, scans the notes and keeps other columns unchanged.
-File commands use rules by default, which find names only after titles such as `Dr.` or
-`الدكتور`. Add `--ner` to find other names. Install `cloakix[office,pdf]` for XLSX, DOCX and
-simple text-only PDFs, and [Tesseract](https://github.com/good2idnan/cloakix/blob/main/docs/documents.md#pdf-and-opt-in-ocr)
-for scans. Batch jobs keep original filenames. Review every output before sharing it.
+File commands use rules only unless you add `--ner`. Scanned PDFs also need
+[Tesseract](https://github.com/good2idnan/cloakix/blob/main/docs/documents.md#pdf-and-opt-in-ocr).
+Batch jobs keep original filenames. Review every output before sharing it.
 
 **Local playground**
 
@@ -103,7 +108,7 @@ Open [127.0.0.1:8077](http://127.0.0.1:8077) to mask text or drop in documents a
 original with its masked copy. Everything stays on your machine. See the
 [walkthrough](https://github.com/good2idnan/cloakix/blob/main/docs/phase-4-validation.md#local-playground).
 
-<img src="https://raw.githubusercontent.com/good2idnan/cloakix/main/docs/assets/playground-text.png" width="49%" alt="Text playground masking English and Arabic names, a location, a date, an email and a phone number"> <img src="https://raw.githubusercontent.com/good2idnan/cloakix/main/docs/assets/playground-documents.png" width="49%" alt="Document playground showing two completed files, category counts, previews and downloads">
+<img src="https://raw.githubusercontent.com/good2idnan/cloakix/main/docs/assets/playground-text.png" width="49%" align="top" alt="Text playground masking English and Arabic names, a location, a date, an email and a phone number"> <img src="https://raw.githubusercontent.com/good2idnan/cloakix/main/docs/assets/playground-documents.png" width="49%" align="top" alt="Document playground showing two completed files, category counts, previews and downloads">
 
 **REST API in Docker**
 
@@ -122,27 +127,29 @@ The server refuses to listen beyond localhost without `CLOAKIX_API_KEY`. See the
 
 ## Examples
 
+<!-- PyPI drops the dir attribute, so the marks &#x2067; and &#x2069; keep Arabic right-to-left there. -->
+
 <table>
 <tr><th>Domain</th><th>Input</th><th>Output</th></tr>
 <tr>
 <td>Support</td>
-<td>Hi, I'm Daniel Brooks. My order #A-559821 never arrived, email daniel.b@gmail.com</td>
+<td>Hi, I'm Daniel Brooks. My order #A-559821 never arrived, email daniel.b@example.com</td>
 <td>Hi, I'm <code>&lt;PERSON_1&gt;</code>. My order #<code>&lt;REFERENCE_NUMBER_1&gt;</code> never arrived, email <code>&lt;EMAIL_1&gt;</code></td>
 </tr>
 <tr>
 <td>Banking</td>
-<td dir="rtl">أرجو تحويل المبلغ إلى الآيبان SA03 8000 0000 6080 1016 7519 باسم فيصل العنزي</td>
-<td dir="rtl">أرجو تحويل المبلغ إلى الآيبان <code dir="ltr">&lt;IBAN_1&gt;</code> باسم <code dir="ltr">&lt;PERSON_1&gt;</code></td>
+<td dir="rtl" align="right">&#x2067;أرجو تحويل المبلغ إلى الآيبان SA03 8000 0000 6080 1016 7519 باسم فيصل العنزي&#x2069;</td>
+<td dir="rtl" align="right">&#x2067;أرجو تحويل المبلغ إلى الآيبان <code dir="ltr">&lt;IBAN_1&gt;</code> باسم <code dir="ltr">&lt;PERSON_1&gt;</code>&#x2069;</td>
 </tr>
 <tr>
 <td>Government</td>
-<td dir="rtl">الرقم القومي 29001010112345 وموبايلي 01012345678</td>
-<td dir="rtl">الرقم القومي <code dir="ltr">&lt;NATIONAL_ID_1&gt;</code> وموبايلي <code dir="ltr">&lt;PHONE_1&gt;</code></td>
+<td dir="rtl" align="right">&#x2067;الرقم القومي 29001010112345 وموبايلي 01012345678&#x2069;</td>
+<td dir="rtl" align="right">&#x2067;الرقم القومي <code dir="ltr">&lt;NATIONAL_ID_1&gt;</code> وموبايلي <code dir="ltr">&lt;PHONE_1&gt;</code>&#x2069;</td>
 </tr>
 <tr>
 <td>Healthcare</td>
-<td dir="rtl">الدكتور خالد الحربي كان ممتاز، جوالي ٠٥٥١٢٣٤٥٦٧ ورقم الملف 778812</td>
-<td dir="rtl">الدكتور <code dir="ltr">&lt;PERSON_1&gt;</code> كان ممتاز، جوالي <code dir="ltr">&lt;PHONE_1&gt;</code> ورقم الملف <code dir="ltr">&lt;MRN_1&gt;</code></td>
+<td dir="rtl" align="right">&#x2067;الدكتور خالد الحربي كان ممتاز، جوالي ٠٥٥١٢٣٤٥٦٧ ورقم الملف 778812&#x2069;</td>
+<td dir="rtl" align="right">&#x2067;الدكتور <code dir="ltr">&lt;PERSON_1&gt;</code> كان ممتاز، جوالي <code dir="ltr">&lt;PHONE_1&gt;</code> ورقم الملف <code dir="ltr">&lt;MRN_1&gt;</code>&#x2069;</td>
 </tr>
 </table>
 
@@ -168,32 +175,29 @@ Full list with validation rules: [docs/entities.md](https://github.com/good2idna
 numbers labelled by nearby words) and verify check digits. **AI models** find names and places,
 which no pattern can describe.
 
-| Part | Technology | Install |
+| AI model | Finds | License |
 |---|---|---|
-| Rules engine | Cloakix's own code (Python standard library only) | included |
-| Arabic names and places | [CAMeLBERT-Mix NER](https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-mix-ner), CAMeL Lab, NYU Abu Dhabi (Apache-2.0) | `[ner]`, Python 3.11+ |
-| English names and places | [BERT-base NER](https://huggingface.co/dslim/bert-base-NER) (MIT) | `[ner]` |
-| Names in the six opt-in languages | [DistilBERT multilingual NER](https://huggingface.co/Davlan/distilbert-base-multilingual-cased-ner-hrl) (AFL-3.0), optional | `[ner]` |
-| Model runtime | Hugging Face Transformers + PyTorch, CPU in Docker | `[ner]`, Python 3.11+ |
-| REST API and local playground | FastAPI · Uvicorn | `[api]` |
-| Excel and Word | openpyxl · python-docx · defusedxml | `[office]` |
-| PDF | pypdf · PDFium · ReportLab · Pillow · fpdf2 · HarfBuzz | `[pdf]`, Python 3.11+ |
+| [CAMeLBERT-Mix NER](https://huggingface.co/CAMeL-Lab/bert-base-arabic-camelbert-mix-ner) by CAMeL Lab, NYU Abu Dhabi | Arabic names and places | Apache-2.0 |
+| [BERT-base NER](https://huggingface.co/dslim/bert-base-NER) | English names and places | MIT |
+| [DistilBERT multilingual NER](https://huggingface.co/Davlan/distilbert-base-multilingual-cased-ner-hrl) | Names in the six opt-in languages | AFL-3.0 |
 
-Without the models, Cloakix runs on rules alone. Names are then found only after titles such as
-`الدكتور` or `Dr.`, after relatives and staff (`ابني`, `موظف`) and in sign-offs.
+Without the models, names are found only after titles (`Dr.`, `الدكتور`), introductions
+(`my name is`), relatives and staff (`ابني`, `موظف`) and in sign-offs.
 [How it works →](https://github.com/good2idnan/cloakix/blob/main/docs/how-it-works.md)
 
 ## Performance
 
-Measured with the Docker image on a laptop CPU (no GPU), on 750 synthetic Arabic, English and
-mixed comments:
+Accuracy of version 0.3.0 on 750 synthetic Arabic, English and mixed comments:
 
-| | |
-|---|---|
-| Identifiers masked | **99.3%** (phones, IDs, cards, IBANs, emails, MRNs, cities, dates: 100%) |
-| Clean comments wrongly changed | **0 of 150** |
-| Latency per request | ~45 ms typical, under 100 ms for 95% of requests |
-| Memory | ~700 MB per container |
+| Measure | With AI models (`[ner]`) | Rules only |
+|---|---|---|
+| All identifiers masked | **99.3%** | **90.2%** |
+| Names | 97.9% | 69.2% |
+| Phones, IDs, cards, IBANs, emails, MRNs and dates | 100% | 100% |
+| Clean comments wrongly changed | 0 of 150 | 0 of 150 |
+
+With the models, a request typically takes ~45 ms (under 100 ms for 95% of requests) and a
+container uses ~700 MB, measured with the 0.1.1 Docker image on a laptop CPU without a GPU.
 
 The six opt-in languages are measured separately in the
 [multilingual benchmarks](https://github.com/good2idnan/cloakix/blob/main/benchmarks/README.md).
@@ -201,7 +205,7 @@ Results on synthetic data are a starting point. Always evaluate on a sample of y
 
 ## Documentation
 
-| | |
+| Guide | What it covers |
 |---|---|
 | [Usage](https://github.com/good2idnan/cloakix/blob/main/docs/usage.md) | Options, operators, known values, CLI, offline models |
 | [More languages](https://github.com/good2idnan/cloakix/blob/main/docs/multilingual.md) | Six opt-in language packs and the optional shared model |

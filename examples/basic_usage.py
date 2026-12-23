@@ -9,7 +9,7 @@ masker = Masker()  # Arabic + English, GCC + Egypt, healthcare; NER if installed
 
 text = (
     "الدكتور خالد الحربي كان ممتاز بس الانتظار طويل. "
-    "My mobile 0551234567, file no 778812, email khalid.h@gmail.com"
+    "My mobile 0551234567, file no 778812, email khalid.h@example.com"
 )
 
 result = masker.mask(text)
